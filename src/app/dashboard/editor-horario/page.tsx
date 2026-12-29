@@ -9,7 +9,10 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
 } from 'firebase/firestore';
+import { generarHorarioAutomatico } from '@/lib/generadorAutomatico';
+import { Wand2 } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { ConfiguracionColegio, Curso, AsignaturaMalla } from '@/types/colegio';
 import { Profesor, DIAS_SEMANA } from '@/types/profesor';
@@ -174,6 +177,67 @@ export default function EditorHorarioPage() {
     if (!bloque.id || bloque.locked) return;
     await deleteDoc(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloque.id));
   };
+    const [generandoAuto, setGenerandoAuto] = useState(false);
+
+  const ejecutarGeneradorAutomatico = async () => {
+    if (
+      !confirm(
+        'Se generará el horario automático para todos los cursos respetando los bloques con candado. ¿Continuar?'
+      )
+    ) {
+      return;
+    }
+
+    setGenerandoAuto(true);
+    try {
+      const bloquesConCandado = bloquesAsignados.filter((b) => b.locked);
+      const bloquesSinCandado = bloquesAsignados.filter((b) => !b.locked);
+
+      const { generados, sinAsignar } = generarHorarioAutomatico({
+        cursos,
+        profesores,
+        bloquesFijos: bloquesConCandado,
+        diasActivos: diasActivos.map((d) => d.key),
+        bloquesClase: numerosBloquesClase,
+      });
+
+      const batch = writeBatch(db);
+
+      // Eliminar los bloques anteriores que no tenían candado
+      bloquesSinCandado.forEach((b) => {
+        if (b.id) batch.delete(doc(db, 'colegios', COLEGIO_ID, 'horarios', b.id));
+      });
+
+      // Guardar los nuevos bloques generados
+      generados.forEach((nuevo) => {
+        const ref = doc(collection(db, 'colegios', COLEGIO_ID, 'horarios'));
+        batch.set(ref, nuevo);
+      });
+
+      await batch.commit();
+
+      if (sinAsignar.length > 0) {
+        setFeedbackBanner({
+          tipo: 'advertencia',
+          texto: `Se asignaron ${generados.length} bloques. Quedaron ${sinAsignar.length} pendientes (${sinAsignar[0]}).`,
+        });
+      } else {
+        setFeedbackBanner({
+          tipo: 'valido',
+          texto: `¡Horario generado con éxito! Se ubicaron ${generados.length} bloques sin ningún tope.`,
+        });
+      }
+    } catch (error) {
+      console.error(error);
+      setFeedbackBanner({
+        tipo: 'conflicto',
+        texto: 'Ocurrió un error al guardar el horario automático en Firebase.',
+      });
+    } finally {
+      setGenerandoAuto(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0B1120] p-6 text-slate-100">
       <div className="mx-auto max-w-7xl space-y-5">
@@ -200,6 +264,18 @@ export default function EditorHorarioPage() {
                   </option>
                 ))}
               </select>
+                          <div className="pt-4">
+              <button
+                type="button"
+                onClick={ejecutarGeneradorAutomatico}
+                disabled={generandoAuto}
+                className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-blue-500/20 transition hover:bg-blue-600 disabled:opacity-50"
+              >
+                <Wand2 className="h-4 w-4" />
+                {generandoAuto ? 'Calculando...' : 'Generar Automático'}
+              </button>
+            </div>
+
             </div>
 
             <div>

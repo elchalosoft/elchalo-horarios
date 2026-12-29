@@ -14,6 +14,9 @@ import {
 import { db } from '@/lib/firebase';
 import { AsignaturaMalla, Curso } from '@/types/colegio';
 import { Plus, Trash2, BookOpen, FlaskConical } from 'lucide-react';
+import { PLANTILLAS_MINEDUC } from '@/lib/mallasMineduc';
+import { Sparkles } from 'lucide-react';
+
 
 const COLEGIO_ID = 'colegio_demo';
 
@@ -116,6 +119,29 @@ export default function CursosMallaPage() {
       malla: mallaActualizada,
     });
   };
+
+  const importarPlantillaMineduc = async (plantillaId: string) => {
+  if (!cursoSeleccionado?.id || !plantillaId) return;
+  const plantilla = PLANTILLAS_MINEDUC.find((p) => p.id === plantillaId);
+  if (!plantilla) return;
+
+  if (
+    cursoSeleccionado.malla?.length > 0 &&
+    !confirm('Esto reemplazará la malla actual de este curso por la plantilla MINEDUC. ¿Continuar?')
+  ) {
+    return;
+  }
+
+  const nuevasAsignaturas: AsignaturaMalla[] = plantilla.asignaturas.map((a, idx) => ({
+    ...a,
+    id: `mineduc_${Date.now()}_${idx}`,
+  }));
+
+  await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'cursos', cursoSeleccionado.id), {
+    malla: nuevasAsignaturas,
+  });
+};
+
 
   const totalHorasMalla =
     cursoSeleccionado?.malla.reduce((acc, item) => acc + item.horasSemanales, 0) || 0;
@@ -224,6 +250,33 @@ export default function CursosMallaPage() {
                   <div className="rounded-lg bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300">
                     Total Malla: {totalHorasMalla} bloques/sem
                   </div>
+                  <div className="flex flex-wrap items-center gap-2">
+  <div className="flex items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1">
+    <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+    <select
+      defaultValue=""
+      onChange={(e) => {
+        importarPlantillaMineduc(e.target.value);
+        e.target.value = '';
+      }}
+      className="bg-transparent text-xs font-medium text-blue-300 focus:outline-none"
+    >
+      <option value="" disabled className="bg-[#111827] text-slate-400">
+        Importar Malla MINEDUC...
+      </option>
+      {PLANTILLAS_MINEDUC.map((p) => (
+        <option key={p.id} value={p.id} className="bg-[#111827] text-white">
+          {p.titulo}
+        </option>
+      ))}
+    </select>
+  </div>
+
+  <div className="rounded-lg bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300">
+    Total Malla: {totalHorasMalla} bloques/sem
+  </div>
+</div>
+
                 </div>
 
                 {/* Formulario Agregar Asignatura */}
