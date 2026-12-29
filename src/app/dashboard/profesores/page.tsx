@@ -15,6 +15,8 @@ import { db } from '@/lib/firebase';
 import { Profesor, MatrizDisponibilidad, DIAS_SEMANA } from '@/types/profesor';
 import MatrizDisponibilidadComponent from '@/components/MatrizDisponibilidad';
 import { Plus, Pencil, Trash2, Save, X, UserCheck, Search } from 'lucide-react';
+import { TODAS_ASIGNATURAS_MINEDUC } from '@/lib/mallasMineduc';
+
 
 const COLEGIO_ID = 'colegio_demo';
 const BLOQUES_JORNADA: number[] = [ 1,2,3,4,5,6,7,8 ];
@@ -40,7 +42,25 @@ export default function ProfesoresPage() {
 
   const [rut, setRut] = useState('');
   const [name, setName] = useState('');
-  const [specialtiesInput, setSpecialtiesInput] = useState('');
+  const [specialties, setSpecialties] = useState<string[]>([]);
+  const [otraAsignatura, setOtraAsignatura] = useState('');
+
+  const toggleAsignatura = (nombreAsig: string) => {
+    setSpecialties((prev) =>
+      prev.includes(nombreAsig)
+        ? prev.filter((item) => item !== nombreAsig)
+        : [...prev, nombreAsig]
+    );
+  };
+
+  const agregarOtraAsignatura = () => {
+    const limpia = otraAsignatura.trim();
+    if (!limpia) return;
+    if (!specialties.includes(limpia)) {
+      setSpecialties([...specialties, limpia]);
+    }
+    setOtraAsignatura('');
+  };
   const [contractHours, setContractHours] = useState(44);
   const [maxWeeklyTeachingHours, setMaxWeeklyTeachingHours] = useState(28);
   const [active, setActive] = useState(true);
@@ -71,7 +91,7 @@ export default function ProfesoresPage() {
     setEditandoId(null);
     setRut('');
     setName('');
-    setSpecialtiesInput('');
+    setSpecialties([]);
     setContractHours(44);
     setMaxWeeklyTeachingHours(28);
     setActive(true);
@@ -84,7 +104,7 @@ export default function ProfesoresPage() {
     setEditandoId(prof.id || null);
     setRut(prof.rut || '');
     setName(prof.name);
-    setSpecialtiesInput(prof.specialties.join(', '));
+    setSpecialties(prof.specialties || [])
     setContractHours(prof.contractHours);
     setMaxWeeklyTeachingHours(prof.maxWeeklyTeachingHours);
     setActive(prof.active);
@@ -97,19 +117,23 @@ export default function ProfesoresPage() {
     e.preventDefault();
     setGuardando(true);
     try {
+            if (specialties.length === 0) {
+        alert('Selecciona al menos una asignatura que imparte el docente.');
+        setGuardando(false);
+        return;
+      }
+
       const payload: Omit<Profesor, 'id'> = {
         rut: rut.trim(),
         name: name.trim(),
-        specialties: specialtiesInput
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
+        specialties,
         contractHours: Number(contractHours),
         maxWeeklyTeachingHours: Number(maxWeeklyTeachingHours),
         active,
         availability,
         observaciones: observaciones.trim(),
       };
+
 
       if (editandoId) {
         await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'profesores', editandoId), payload);
@@ -295,19 +319,7 @@ export default function ProfesoresPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-400">
-                    Especialidades (separadas por coma) *
-                  </label>
-                  <input
-                    required
-                    value={specialtiesInput}
-                    onChange={(e) => setSpecialtiesInput(e.target.value)}
-                    placeholder="Ej. Matemática, Física"
-                    className="w-full rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-400">
                     Horas Contrato Semanal
@@ -333,6 +345,59 @@ export default function ProfesoresPage() {
                     onChange={(e) => setMaxWeeklyTeachingHours(Number(e.target.value))}
                     className="w-full rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
                   />
+                </div>
+              </div>
+
+              {/* Selector de Especialidades Oficiales */}
+              <div>
+                <label className="mb-2 block text-xs font-medium text-slate-400">
+                  Asignaturas que imparte (según Mallas MINEDUC / Colegio) *
+                </label>
+                <div className="max-h-44 overflow-y-auto rounded-xl border border-[#1F2937] bg-[#111827] p-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {TODAS_ASIGNATURAS_MINEDUC.map((asig) => {
+                      const seleccionada = specialties.includes(asig);
+                      return (
+                        <button
+                          key={asig}
+                          type="button"
+                          onClick={() => toggleAsignatura(asig)}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                            seleccionada
+                              ? 'border-blue-500 bg-blue-500/20 text-blue-300'
+                              : 'border-[#1F2937] bg-[#0B1120] text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                          }`}
+                        >
+                          {seleccionada ? '✓ ' : '+ '}
+                          {asig}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Opción para añadir taller o asignatura personalizada */}
+                  <div className="mt-3 flex gap-2 border-t border-[#1F2937] pt-3">
+                    <input
+                      type="text"
+                      value={otraAsignatura}
+                      onChange={(e) => setOtraAsignatura(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          agregarOtraAsignatura();
+                        }
+                      }}
+                      placeholder="¿Otro taller? Escríbelo y presiona Agregar..."
+                      className="flex-1 rounded-lg border border-[#1F2937] bg-[#0B1120] px-2.5 py-1 text-xs text-white focus:border-blue-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={agregarOtraAsignatura}
+                      className="rounded-lg bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                    >
+                      Agregar
+                    </button>
+                  </div>
                 </div>
               </div>
 

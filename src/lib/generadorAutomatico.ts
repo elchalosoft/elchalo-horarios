@@ -20,6 +20,12 @@ export function generarHorarioAutomatico(params: {
   bloquesClase: number[];
 }): { generados: Omit<BloqueAsignado, 'id'>[]; sinAsignar: string[] } {
   const { cursos, profesores, bloquesFijos, diasActivos, bloquesClase } = params;
+const normalizarTexto = (texto: string) =>
+  texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 
   // Copia de trabajo empezando con los bloques bloqueados con candado
   const agendaActual: BloqueAsignado[] = [...bloquesFijos];
