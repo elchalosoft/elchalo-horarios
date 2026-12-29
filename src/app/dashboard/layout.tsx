@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 import {
   LayoutDashboard,
   Settings,
@@ -13,6 +14,7 @@ import {
   Menu,
   X,
   GraduationCap,
+  LogOut,
 } from 'lucide-react';
 
 const MENU_ITEMS = [
@@ -20,38 +22,61 @@ const MENU_ITEMS = [
     name: 'Resumen General',
     href: '/dashboard',
     icon: LayoutDashboard,
+    soloAdmin: false,
   },
   {
     name: 'Configuración Colegio',
     href: '/dashboard/configuracion',
     icon: Settings,
+    soloAdmin: true,
   },
   {
     name: 'Profesores',
     href: '/dashboard/profesores',
     icon: Users,
+    soloAdmin: true,
   },
   {
     name: 'Cursos y Malla',
     href: '/dashboard/cursos-malla',
     icon: BookOpen,
+    soloAdmin: true,
   },
   {
     name: 'Editor de Horario',
     href: '/dashboard/editor-horario',
     icon: CalendarRange,
+    soloAdmin: true,
   },
   {
     name: 'Reportes y PDF',
     href: '/dashboard/reportes',
     icon: FileSpreadsheet,
+    soloAdmin: false,
   },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
+  const { user, perfil, cargando, cerrarSesion } = useAuth();
 
+  // Pantalla de carga mientras Firebase Auth verifica el usuario
+  if (cargando) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0B1120] text-sm text-slate-400">
+        Verificando credenciales en elChalo Horarios...
+      </div>
+    );
+  }
+
+  // Si no hay sesión iniciada, AuthContext redirige a /login
+  if (!user) return null;
+
+  // Filtrar pestañas según el rol (admin ve todo; docente solo Resumen y Reportes)
+  const itemsVisibles = MENU_ITEMS.filter((item) =>
+    perfil?.rol === 'docente' ? !item.soloAdmin : true
+  );
   return (
     <div className="flex min-h-screen bg-[#0B1120] text-slate-100">
       {/* Fondo oscuro al abrir menú en móvil */}
@@ -84,6 +109,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </Link>
           <button
+            type="button"
             onClick={() => setMenuMovilAbierto(false)}
             className="rounded-lg p-1 text-slate-400 hover:text-white lg:hidden"
           >
@@ -91,19 +117,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </button>
         </div>
 
-        {/* Selector rápido de Establecimiento / Año */}
+        {/* Establecimiento Activo */}
         <div className="border-b border-[#1F2937] p-4">
           <div className="rounded-lg border border-[#1F2937] bg-[#0B1120] px-3 py-2">
             <p className="text-[11px] uppercase tracking-wider text-slate-500">Establecimiento</p>
             <p className="truncate text-xs font-semibold text-slate-200">
-              Colegio Demo • Año 2027
+              {perfil?.colegioId || 'colegio_demo'}
             </p>
           </div>
         </div>
 
-        {/* Enlaces de Navegación */}
+        {/* Enlaces de Navegación Filtrados por Rol */}
         <nav className="flex-1 space-y-1 p-3">
-          {MENU_ITEMS.map((item) => {
+          {itemsVisibles.map((item) => {
             const Icon = item.icon;
             const activo =
               item.href === '/dashboard'
@@ -128,29 +154,44 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           })}
         </nav>
 
-        {/* Pie del Sidebar */}
+        {/* Pie del Sidebar con Usuario Conectado y Cerrar Sesión */}
         <div className="border-t border-[#1F2937] p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-blue-400">
-              UTP
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold uppercase text-blue-400">
+                {perfil?.nombre?.slice(0, 2) || 'US'}
+              </div>
+              <div className="overflow-hidden">
+                <p className="truncate text-xs font-medium text-white">
+                  {perfil?.nombre || 'Usuario'}
+                </p>
+                <p className="truncate text-[11px] capitalize text-slate-400">
+                  {perfil?.rol === 'docente' ? 'Consulta Docente' : 'Administrador'}
+                </p>
+              </div>
             </div>
-            <div className="overflow-hidden">
-              <p className="truncate text-xs font-medium text-white">Encargado Horarios</p>
-              <p className="truncate text-[11px] text-slate-400">Administrador</p>
-            </div>
+
+            <button
+              type="button"
+              onClick={cerrarSesion}
+              title="Cerrar sesión"
+              className="rounded-lg p-2 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </aside>
 
       {/* Contenedor Principal */}
       <div className="flex flex-1 flex-col">
-        {/* Barra Superior Móvil */}
         <header className="flex h-14 items-center justify-between border-b border-[#1F2937] bg-[#111827] px-4 lg:hidden">
           <div className="flex items-center gap-2">
             <GraduationCap className="h-5 w-5 text-[#3B82F6]" />
             <span className="text-sm font-bold text-white">elChalo Horarios</span>
           </div>
           <button
+            type="button"
             onClick={() => setMenuMovilAbierto(true)}
             className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800"
           >
@@ -158,7 +199,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </button>
         </header>
 
-        {/* Contenido de cada página */}
         <main className="flex-1 overflow-y-auto">{children}</main>
       </div>
     </div>
