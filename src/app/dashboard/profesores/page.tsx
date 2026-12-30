@@ -460,12 +460,55 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 </div>
               </div>
 
-              {/* Selector de Especialidades Oficiales */}
+                            {/* Selector de Especialidades Oficiales */}
               <div>
                 <label className="mb-2 block text-xs font-medium text-slate-400">
-                  Asignaturas que imparte (según Mallas MINEDUC / Colegio) *
+                  Asignaturas asignadas a este docente (haz clic en × para quitar) *
                 </label>
+
+                {/* Etiquetas actuales del docente (incluye las importadas por Excel) */}
+                <div className="mb-3 flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/5 p-2.5">
+                  {specialties.length > 0 ? (
+                    specialties.map((asig) => {
+                      const esOficial = TODAS_ASIGNATURAS_MINEDUC.includes(asig);
+                      return (
+                        <span
+                          key={asig}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                            esOficial
+                              ? 'border-blue-500/50 bg-blue-500/20 text-blue-200'
+                              : 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                          }`}
+                          title={
+                            esOficial
+                              ? 'Asignatura oficial de malla'
+                              : 'No coincide con malla MINEDUC (puedes quitarla)'
+                          }
+                        >
+                          <span>{asig}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleAsignatura(asig)}
+                            className="rounded-full p-0.5 text-slate-300 hover:bg-red-500/20 hover:text-red-400"
+                            title="Quitar asignatura"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <span className="text-xs text-slate-500">
+                      Ninguna asignatura seleccionada. Elige del catálogo de abajo.
+                    </span>
+                  )}
+                </div>
+
+                {/* Catálogo para agregar nuevas asignaturas */}
                 <div className="max-h-44 overflow-y-auto rounded-xl border border-[#1F2937] bg-[#111827] p-3">
+                  <p className="mb-2 text-[11px] font-medium text-slate-400">
+                    Catálogo Mallas MINEDUC / Colegio (clic para agregar o quitar):
+                  </p>
                   <div className="flex flex-wrap gap-1.5">
                     {TODAS_ASIGNATURAS_MINEDUC.map((asig) => {
                       const seleccionada = specialties.includes(asig);
@@ -512,6 +555,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                   </div>
                 </div>
               </div>
+
 
               {/* Matriz de Disponibilidad */}
               <div>
