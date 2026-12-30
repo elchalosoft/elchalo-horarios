@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import {
   LayoutDashboard,
@@ -69,6 +69,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
   const { user, perfil, cargando, cerrarSesion } = useAuth();
+const router = useRouter();
+
+useEffect(() => {
+  if (!cargando && !user) {
+    router.replace('/login');
+  }
+}, [cargando, user, router]);
+
+if (cargando) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#0B1120] text-sm text-slate-400">
+      Verificando credenciales en elChalo Horarios...
+    </div>
+  );
+}
+
+if (!user) return null;
 
   // Pantalla de carga mientras Firebase Auth verifica el usuario
   if (cargando) {
