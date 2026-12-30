@@ -10,13 +10,29 @@ import {
   doc,
   query,
   orderBy,
+    writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Profesor, MatrizDisponibilidad, DIAS_SEMANA } from '@/types/profesor';
 import MatrizDisponibilidadComponent from '@/components/MatrizDisponibilidad';
-import { Plus, Pencil, Trash2, Save, X, UserCheck, Search } from 'lucide-react';
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Save,
+  X,
+  UserCheck,
+  Search,
+  FileSpreadsheet,
+  Upload,
+} from 'lucide-react';
 import { TODAS_ASIGNATURAS_MINEDUC } from '@/lib/mallasMineduc';
 import { useAuth } from '@/context/AuthContext';
+import {
+  descargarPlantillaExcelProfesores,
+  leerExcelProfesores,
+} from '@/lib/excelProfesores';
+
 
 const BLOQUES_JORNADA: number[] = [ 1,2,3,4,5,6,7,8 ];
 
@@ -155,6 +171,36 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     if (!confirm('¿Estás seguro de eliminar este docente del sistema?')) return;
     await deleteDoc(doc(db, 'colegios', colegioId, 'profesores', id));
   };
+  const [importandoExcel, setImportandoExcel] = useState(false);
+
+  const handleSubirExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = e.target.files?.[0];
+    if (!archivo) return;
+
+    setImportandoExcel(true);
+    try {
+      const nuevosDocentes = await leerExcelProfesores(archivo);
+      if (nuevosDocentes.length === 0) {
+        alert('No se encontraron filas válidas. Asegúrate de usar la plantilla Excel modelo.');
+        return;
+      }
+
+      const batch = writeBatch(db);
+      nuevosDocentes.forEach((docente) => {
+        const ref = doc(collection(db, 'colegios', colegioId, 'profesores'));
+        batch.set(ref, docente);
+      });
+
+      await batch.commit();
+      alert(`¡Carga exitosa! Se importaron ${nuevosDocentes.length} profesores al sistema.`);
+    } catch (error) {
+      console.error('Error al importar Excel:', error);
+      alert('Ocurrió un error al leer el archivo Excel. Verifica el formato.');
+    } finally {
+      setImportandoExcel(false);
+      e.target.value = ''; // Limpia el input para permitir volver a subir
+    }
+  };
 
   const profesoresFiltrados = profesores.filter(
     (p) =>
@@ -176,13 +222,37 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
               Administra cargas horarias, especialidades y bloques de disponibilidad semanal.
             </p>
           </div>
-          <button
-            onClick={abrirNuevo}
-            className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-600"
-          >
-            <Plus className="h-4 w-4" />
-            Nuevo Profesor
-          </button>
+                    <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={descargarPlantillaExcelProfesores}
+              className="flex items-center gap-2 rounded-lg border border-[#1F2937] bg-[#111827] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-800"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+              Plantilla Excel
+            </button>
+
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20">
+              <Upload className="h-4 w-4" />
+              {importandoExcel ? 'Importando...' : 'Importar Excel'}
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleSubirExcel}
+                disabled={importandoExcel}
+                className="hidden"
+              />
+            </label>
+
+            <button
+              onClick={abrirNuevo}
+              className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-600"
+            >
+              <Plus className="h-4 w-4" />
+              Nuevo Profesor
+            </button>
+          </div>
+
         </div>
 
         {/* Buscador */}
