@@ -316,6 +316,35 @@ export default function ReportesPage() {
                       </td>
 
                       {diasActivos.map((dia) => {
+                        const instInicio = config?.bloquesInstitucionales?.find(
+  (inst) => inst.day === dia.key && inst.startPeriod === period
+);
+const instContinuacion = config?.bloquesInstitucionales?.find(
+  (inst) =>
+    inst.day === dia.key &&
+    inst.duration > 1 &&
+    period > inst.startPeriod &&
+    period < inst.startPeriod + inst.duration
+);
+if (instContinuacion) return null;
+if (instInicio) {
+  return (
+    <td
+      key={`${dia.key}-${period}`}
+      rowSpan={instInicio.duration}
+      className="border border-[#1F2937] p-1 align-middle print:border-slate-300"
+    >
+      <div className="flex min-h-[48px] flex-col items-center justify-center rounded-lg border border-lime-500/40 bg-lime-500/10 p-2 text-center print:bg-slate-100">
+        <span className="text-xs font-bold text-lime-300 print:text-black">
+          {instInicio.nombre}
+        </span>
+        <span className="text-[10px] text-lime-400/80 print:text-slate-600">
+          Actividad Institucional
+        </span>
+      </div>
+    </td>
+  );
+}
                         const bloqueInicio = bloquesFiltrados.find(
                           (b) => b.day === dia.key && b.startPeriod === period
                         );

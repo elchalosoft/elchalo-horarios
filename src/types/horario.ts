@@ -1,4 +1,5 @@
 import { Profesor } from './profesor';
+import { BloqueInstitucional } from './colegio'; 
 
 export interface BloqueAsignado {
   id?: string;
@@ -32,7 +33,8 @@ export function validarAsignacionBloque(params: {
   room: string;
   todosLosBloques: BloqueAsignado[];
   bloquesClaseDisponibles: number[];
-  bloqueIgnoradoId?: string; 
+  bloqueIgnoradoId?: string;
+  bloquesInstitucionales?: BloqueInstitucional[]; // <-- 2. Agrégalo aquí en params
 }): ResultadoValidacion {
   const {
     day,
@@ -44,6 +46,7 @@ export function validarAsignacionBloque(params: {
     todosLosBloques,
     bloquesClaseDisponibles,
     bloqueIgnoradoId,
+    bloquesInstitucionales, // <-- 3. Extráelo aquí
   } = params;
 
   const periodosAUsar = Array.from({ length: duration }, (_, i) => startPeriod + i);
@@ -57,6 +60,21 @@ export function validarAsignacionBloque(params: {
       };
     }
   }
+
+  // ---> 4. PEGA AQUÍ EL BLOQUE INSTITUCIONAL <---
+  if (bloquesInstitucionales) {
+    for (const inst of bloquesInstitucionales) {
+      if (inst.day !== day) continue;
+      const ocupadosInst = Array.from({ length: inst.duration }, (_, i) => inst.startPeriod + i);
+      if (periodosAUsar.some((p) => ocupadosInst.includes(p))) {
+        return {
+          estado: 'conflicto',
+          mensaje: `Horario reservado institucionalmente para "${inst.nombre}".`,
+        };
+      }
+    }
+  }
+
 
   // 2. Verificar disponibilidad declarada por el docente
   for (const p of periodosAUsar) {

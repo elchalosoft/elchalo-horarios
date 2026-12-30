@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { BloqueJornada, ConfiguracionColegio, TipoBloque } from '@/types/colegio';
+import { BloqueJornada, BloqueInstitucional, ConfiguracionColegio, TipoBloque } from '@/types/colegio';
 import { DIAS_SEMANA } from '@/types/profesor';
 import { Plus, Trash2, Save, Clock, Coffee, Utensils, BookOpen } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -28,6 +28,11 @@ const BLOQUES_POR_DEFECTO: BloqueJornada[] = [
 export default function ConfiguracionPage() {
   const [nombre, setNombre] = useState('Colegio Demo');
   const [academicYear, setAcademicYear] = useState(2027);
+  const [institucionales, setInstitucionales] = useState<BloqueInstitucional[]>([]);
+const [instNombre, setInstNombre] = useState('Orientación / Consejo de Curso');
+const [instDay, setInstDay] = useState('MONDAY');
+const [instStart, setInstStart] = useState(5);
+const [instDuration, setInstDuration] = useState(2);
   const [dias, setDias] = useState<string[]>([
     'MONDAY',
     'TUESDAY',
@@ -50,10 +55,12 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         setAcademicYear(data.academicYear || 2027);
         if (data.diasFuncionamiento) setDias(data.diasFuncionamiento);
         if (data.bloques?.length) setBloques(data.bloques);
+        if (data.bloquesInstitucionales) setInstitucionales(data.bloquesInstitucionales); // <--- ADENTRO DE ESTA LLAVE
       }
     };
     cargar();
-}, [colegioId]);
+  }, [colegioId]);
+
 
 
   const toggleDia = (key: string) => {
@@ -93,6 +100,22 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
   const eliminarFila = (id: string) => {
     setBloques(renumerarBloques(bloques.filter((b) => b.id !== id)));
   };
+  const agregarBloqueInstitucional = () => {
+    if (!instNombre.trim()) return;
+    const nuevo: BloqueInstitucional = {
+      id: `inst_${Date.now()}`,
+      nombre: instNombre.trim(),
+      day: instDay,
+      startPeriod: Number(instStart),
+      duration: Number(instDuration),
+      color: '#84CC16',
+    };
+    setInstitucionales([...institucionales, nuevo]);
+  };
+
+  const eliminarBloqueInstitucional = (id: string) => {
+    setInstitucionales(institucionales.filter((item) => item.id !== id));
+  };
 
   const guardarConfiguracion = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,6 +126,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         academicYear: Number(academicYear),
         diasFuncionamiento: dias,
         bloques,
+        bloquesInstitucionales: institucionales
       };
       await setDoc(doc(db, 'colegios', colegioId), payload, { merge: true });
       alert('Configuración del establecimiento guardada correctamente.');
@@ -272,6 +296,105 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+                {/* Bloques Institucionales Globales (Todos los cursos) */}
+        <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-5">
+          <h2 className="text-base font-semibold text-white">
+            Bloques Institucionales Globales (Aplican a todos los cursos)
+          </h2>
+          <p className="mb-4 text-xs text-slate-400">
+            Reserva horarios fijos para actividades simultáneas (ej. Consejo de Curso, Talleres JEC,
+            Pastoral) para que el generador no ubique clases ahí.
+          </p>
+
+          <div className="mb-4 grid grid-cols-1 gap-3 rounded-lg border border-[#1F2937] bg-[#0B1120] p-3.5 sm:grid-cols-12">
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] text-slate-400">Actividad</label>
+              <input
+                value={instNombre}
+                onChange={(e) => setInstNombre(e.target.value)}
+                placeholder="Ej. Orientación / Consejo de Curso"
+                className="w-full rounded-md border border-[#1F2937] bg-[#111827] px-2.5 py-1.5 text-xs text-white"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <label className="mb-1 block text-[11px] text-slate-400">Día</label>
+              <select
+                value={instDay}
+                onChange={(e) => setInstDay(e.target.value)}
+                className="w-full rounded-md border border-[#1F2937] bg-[#111827] px-2.5 py-1.5 text-xs text-white"
+              >
+                {DIAS_SEMANA.map((d) => (
+                  <option key={d.key} value={d.key}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] text-slate-400">Desde Bloque</label>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={instStart}
+                onChange={(e) => setInstStart(Number(e.target.value))}
+                className="w-full rounded-md border border-[#1F2937] bg-[#111827] px-2.5 py-1.5 text-xs text-white"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] text-slate-400">Duración (hrs)</label>
+              <input
+                type="number"
+                min={1}
+                max={4}
+                value={instDuration}
+                onChange={(e) => setInstDuration(Number(e.target.value))}
+                className="w-full rounded-md border border-[#1F2937] bg-[#111827] px-2.5 py-1.5 text-xs text-white"
+              />
+            </div>
+
+            <div className="flex items-end sm:col-span-1">
+              <button
+                type="button"
+                onClick={agregarBloqueInstitucional}
+                className="flex h-8 w-full items-center justify-center rounded-md bg-emerald-600 text-white hover:bg-emerald-500"
+                title="Agregar bloqueo"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {institucionales.map((inst) => {
+              const diaLabel = DIAS_SEMANA.find((d) => d.key === inst.day)?.label || inst.day;
+              return (
+                <div
+                  key={inst.id}
+                  className="flex items-center justify-between rounded-lg border border-lime-500/30 bg-lime-500/10 px-3.5 py-2 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-lime-300">{inst.nombre}</span>
+                    <span className="ml-2 text-slate-300">
+                      • {diaLabel} (Bloques {inst.startPeriod} al{' '}
+                      {inst.startPeriod + inst.duration - 1})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => eliminarBloqueInstitucional(inst.id)}
+                    className="rounded p-1 text-slate-400 hover:text-red-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       </form>

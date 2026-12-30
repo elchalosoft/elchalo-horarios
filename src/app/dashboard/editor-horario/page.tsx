@@ -45,6 +45,18 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
 
   const [cursoIdActivo, setCursoIdActivo] = useState<string>('');
   const [profesorSeleccionadoId, setProfesorSeleccionadoId] = useState<string>('');
+    const [pieSeleccionadoId, setPieSeleccionadoId] = useState<string>('');
+
+  const profesoresTitulares = useMemo(
+    () => profesores.filter((p) => !p.esPIE),
+    [profesores]
+  );
+
+  const profesoresPIE = useMemo(
+    () => profesores.filter((p) => p.esPIE === true),
+    [profesores]
+  );
+
   const [duracionArrastre, setDuracionArrastre] = useState<number>(1);
   const [asignaturaArrastrada, setAsignaturaArrastrada] = useState<AsignaturaMalla | null>(null);
   const [bloqueArrastradoExistente, setBloqueArrastradoExistente] = useState<BloqueAsignado | null>(null);
@@ -311,6 +323,57 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     if (!bloque.id || bloque.locked) return;
     await deleteDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id));
   };
+  const asignarCodocenciaPIE = async (bloque: BloqueAsignado) => {
+    if (!bloque.id) return;
+    if (!pieSeleccionadoId) {
+      setFeedbackBanner({
+        tipo: 'advertencia',
+        texto: 'Selecciona primero una Educadora PIE en el menú superior.',
+      });
+      return;
+    }
+
+    const educadora = profesoresPIE.find((p) => p.id === pieSeleccionadoId);
+    if (!educadora) return;
+
+    // Validar que la educadora PIE no tenga tope horario en otro curso ni bloque no disponible
+    const validacion = validarAsignacionBloque({
+      day: bloque.day,
+      startPeriod: bloque.startPeriod,
+      duration: bloque.duration,
+      courseId: '__codocencia_pie__', // Evita chocar con el curso actual donde hará apoyo
+      teacher: educadora,
+      room: '', // Comparte la misma sala del curso
+      todosLosBloques: bloquesAsignados,
+      bloquesClaseDisponibles: numerosBloquesClase,
+    });
+
+    if (validacion.estado === 'conflicto') {
+      setFeedbackBanner({
+        tipo: 'conflicto',
+        texto: `No se pudo asignar PIE: ${validacion.mensaje}`,
+      });
+      return;
+    }
+
+    await updateDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id), {
+      pieTeacherId: educadora.id,
+      pieTeacherName: educadora.name,
+    });
+
+    setFeedbackBanner({
+      tipo: 'valido',
+      texto: `Codocencia asignada: ${educadora.name} apoyará en ${bloque.subjectName}.`,
+    });
+  };
+
+  const quitarCodocenciaPIE = async (bloque: BloqueAsignado) => {
+    if (!bloque.id) return;
+    await updateDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id), {
+      pieTeacherId: '',
+      pieTeacherName: '',
+    });
+  };
 
   const ejecutarGeneradorAutomatico = async () => {
     if (
@@ -391,6 +454,23 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 {cursos.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre} ({c.sala})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] text-purple-300">
+                Codocencia PIE (Opcional)
+              </label>
+              <select
+                value={pieSeleccionadoId}
+                onChange={(e) => setPieSeleccionadoId(e.target.value)}
+                className="rounded-lg border border-purple-500/40 bg-[#111827] px-3 py-2 text-sm font-medium text-purple-200 focus:border-purple-500 focus:outline-none"
+              >
+                <option value="">-- Sin Educadora PIE --</option>
+                {profesoresPIE.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
                   </option>
                 ))}
               </select>
@@ -598,6 +678,35 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                       </td>
 
                       {diasActivos.map((dia) => {
+                        const instInicio = config?.bloquesInstitucionales?.find(
+  (inst) => inst.day === dia.key && inst.startPeriod === period
+);
+const instContinuacion = config?.bloquesInstitucionales?.find(
+  (inst) =>
+    inst.day === dia.key &&
+    inst.duration > 1 &&
+    period > inst.startPeriod &&
+    period < inst.startPeriod + inst.duration
+);
+if (instContinuacion) return null;
+if (instInicio) {
+  return (
+    <td
+      key={`${dia.key}-${period}`}
+      rowSpan={instInicio.duration}
+      className="border border-[#1F2937] p-1 align-middle print:border-slate-300"
+    >
+      <div className="flex min-h-[48px] flex-col items-center justify-center rounded-lg border border-lime-500/40 bg-lime-500/10 p-2 text-center print:bg-slate-100">
+        <span className="text-xs font-bold text-lime-300 print:text-black">
+          {instInicio.nombre}
+        </span>
+        <span className="text-[10px] text-lime-400/80 print:text-slate-600">
+          Actividad Institucional
+        </span>
+      </div>
+    </td>
+  );
+}
                         const bloqueInicio = bloquesDelCurso.find(
                           (b) => b.day === dia.key && b.startPeriod === period
                         );
@@ -731,6 +840,47 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                                     </span>
                                   )}
                                 </div>
+                                                                <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+                                  <span className="truncate">{bloqueInicio.teacherName}</span>
+                                  {bloqueInicio.duration > 1 && (
+                                    <span className="rounded bg-blue-500/20 px-1 text-[10px] text-blue-300">
+                                      {bloqueInicio.duration}h
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Fila de Codocencia PIE */}
+                                <div className="mt-1.5 border-t border-slate-800 pt-1">
+                                  {bloqueInicio.pieTeacherName ? (
+                                    <div className="flex items-center justify-between gap-1 text-[10px] text-purple-300">
+                                      <span className="truncate">
+                                        PIE: {bloqueInicio.pieTeacherName}
+                                      </span>
+                                      {!bloqueInicio.locked && (
+                                        <button
+                                          type="button"
+                                          onClick={() => quitarCodocenciaPIE(bloqueInicio)}
+                                          className="text-slate-500 hover:text-red-400"
+                                          title="Quitar apoyo PIE"
+                                        >
+                                          ×
+                                        </button>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    !bloqueInicio.locked &&
+                                    profesoresPIE.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => asignarCodocenciaPIE(bloqueInicio)}
+                                        className="text-[10px] font-medium text-purple-400 hover:text-purple-300 hover:underline"
+                                      >
+                                        + Asignar apoyo PIE
+                                      </button>
+                                    )
+                                  )}
+                                </div>
+
                               </div>
                             ) : (
                               <div
