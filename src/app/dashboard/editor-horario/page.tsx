@@ -181,6 +181,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         todosLosBloques: bloquesAsignados,
         bloquesClaseDisponibles: numerosBloquesClase,
         bloqueIgnoradoId: bloque.id,
+        bloquesInstitucionales: config?.bloquesInstitucionales,
       });
 
       if (resultado.estado !== 'conflicto') {
@@ -204,6 +205,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         cursos,
         diasActivos: diasActivos.map((d) => d.key),
         bloquesClase: numerosBloquesClase,
+        bloquesInstitucionales: config?.bloquesInstitucionales,
       });
 
       setModalConflicto({
@@ -228,6 +230,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
       room: cursoActivo.sala,
       todosLosBloques: bloquesAsignados,
       bloquesClaseDisponibles: numerosBloquesClase,
+      bloquesInstitucionales: config?.bloquesInstitucionales,
     });
 
     setFeedbackBanner({ tipo: resultado.estado, texto: resultado.mensaje });
@@ -280,6 +283,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         bloquesFijos: fijos,
         diasActivos: diasActivos.map((d) => d.key),
         bloquesClase: numerosBloquesClase,
+        bloquesInstitucionales: config?.bloquesInstitucionales,
       });
 
       bloquesAsignados
@@ -311,7 +315,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
 
     setModalConflicto(null);
   };
-
   const toggleCandado = async (bloque: BloqueAsignado) => {
     if (!bloque.id) return;
     await updateDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id), {
@@ -323,12 +326,13 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     if (!bloque.id || bloque.locked) return;
     await deleteDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id));
   };
+
   const asignarCodocenciaPIE = async (bloque: BloqueAsignado) => {
     if (!bloque.id) return;
     if (!pieSeleccionadoId) {
       setFeedbackBanner({
         tipo: 'advertencia',
-        texto: 'Selecciona primero una Educadora PIE en el menú superior.',
+        texto: 'Selecciona primero una Educadora PIE o Técnico en Párvulos en el menú superior.',
       });
       return;
     }
@@ -336,22 +340,22 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     const educadora = profesoresPIE.find((p) => p.id === pieSeleccionadoId);
     if (!educadora) return;
 
-    // Validar que la educadora PIE no tenga tope horario en otro curso ni bloque no disponible
     const validacion = validarAsignacionBloque({
       day: bloque.day,
       startPeriod: bloque.startPeriod,
       duration: bloque.duration,
-      courseId: '__codocencia_pie__', // Evita chocar con el curso actual donde hará apoyo
+      courseId: '__codocencia_pie__',
       teacher: educadora,
-      room: '', // Comparte la misma sala del curso
+      room: '',
       todosLosBloques: bloquesAsignados,
       bloquesClaseDisponibles: numerosBloquesClase,
+      bloquesInstitucionales: config?.bloquesInstitucionales,
     });
 
     if (validacion.estado === 'conflicto') {
       setFeedbackBanner({
         tipo: 'conflicto',
-        texto: `No se pudo asignar PIE: ${validacion.mensaje}`,
+        texto: `No se pudo asignar apoyo: ${validacion.mensaje}`,
       });
       return;
     }
@@ -363,7 +367,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
 
     setFeedbackBanner({
       tipo: 'valido',
-      texto: `Codocencia asignada: ${educadora.name} apoyará en ${bloque.subjectName}.`,
+      texto: `Apoyo asignado: ${educadora.name} acompañará en ${bloque.subjectName}.`,
     });
   };
 
@@ -378,7 +382,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
   const ejecutarGeneradorAutomatico = async () => {
     if (
       !confirm(
-        'Se generará el horario automático para todos los cursos respetando los bloques con candado. ¿Continuar?'
+        'Se generará el horario automático para todos los cursos respetando los bloques con candado e institucionales. ¿Continuar?'
       )
     ) {
       return;
@@ -395,6 +399,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         bloquesFijos: bloquesConCandado,
         diasActivos: diasActivos.map((d) => d.key),
         bloquesClase: numerosBloquesClase,
+        bloquesInstitucionales: config?.bloquesInstitucionales,
       });
 
       const batch = writeBatch(db);
@@ -431,6 +436,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
       setGenerandoAuto(false);
     }
   };
+
   return (
     <div className="min-h-screen bg-[#0B1120] p-6 text-slate-100">
       <div className="mx-auto max-w-7xl space-y-5">
@@ -458,16 +464,16 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 ))}
               </select>
             </div>
-            <div>
+                        <div>
               <label className="mb-1 block text-[11px] text-purple-300">
-                Codocencia PIE (Opcional)
+                Codocencia PIE / Técnico Párvulos
               </label>
               <select
                 value={pieSeleccionadoId}
                 onChange={(e) => setPieSeleccionadoId(e.target.value)}
                 className="rounded-lg border border-purple-500/40 bg-[#111827] px-3 py-2 text-sm font-medium text-purple-200 focus:border-purple-500 focus:outline-none"
               >
-                <option value="">-- Sin Educadora PIE --</option>
+                <option value="">-- Sin Apoyo en Aula --</option>
                 {profesoresPIE.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -705,8 +711,11 @@ if (instInicio) {
         </span>
       </div>
     </td>
+    
   );
+  
 }
+                    
                         const bloqueInicio = bloquesDelCurso.find(
                           (b) => b.day === dia.key && b.startPeriod === period
                         );

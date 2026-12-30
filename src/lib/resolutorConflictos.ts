@@ -1,6 +1,6 @@
 import { BloqueAsignado, validarAsignacionBloque } from '@/types/horario';
 import { Profesor } from '@/types/profesor';
-import { Curso } from '@/types/colegio';
+import { Curso, BloqueInstitucional } from '@/types/colegio';
 import { generarHorarioAutomatico } from './generadorAutomatico';
 
 export interface OpcionResolucion {
@@ -20,6 +20,7 @@ export function calcularOpcionesResolucion(params: {
   cursos: Curso[];
   diasActivos: string[];
   bloquesClase: number[];
+  bloquesInstitucionales?: BloqueInstitucional[]; // <--- 1. Aquí se declara el tipo
 }): {
   motivoConflicto: string;
   opciones: OpcionResolucion[];
@@ -33,13 +34,27 @@ export function calcularOpcionesResolucion(params: {
     cursos,
     diasActivos,
     bloquesClase,
+    bloquesInstitucionales, // <--- 2. Aquí se extrae para poder usarla abajo
   } = params;
+
 
   const opciones: OpcionResolucion[] = [];
   const periodosDestino = Array.from(
     { length: bloqueMovido.duration },
     (_, i) => destinoPeriod + i
   );
+const cruceInst = bloquesInstitucionales?.find((inst) => {
+  if (inst.day !== destinoDay) return false;
+  const ocupadosInst = Array.from({ length: inst.duration }, (_, i) => inst.startPeriod + i);
+  return periodosDestino.some((p) => ocupadosInst.includes(p));
+});
+
+if (cruceInst) {
+  return {
+    motivoConflicto: `Horario bloqueado institucionalmente para "${cruceInst.nombre}".`,
+    opciones: [],
+  };
+}
 
   // Detectar qué bloques exactos chocan en el destino
   const bloquesEnConflicto = todosLosBloques.filter((b) => {
@@ -101,6 +116,7 @@ export function calcularOpcionesResolucion(params: {
         room: bloqueMovido.room,
         todosLosBloques: agendaSinAmbos,
         bloquesClaseDisponibles: bloquesClase,
+        bloquesInstitucionales
       });
 
       const valOtroEnOrigen = validarAsignacionBloque({

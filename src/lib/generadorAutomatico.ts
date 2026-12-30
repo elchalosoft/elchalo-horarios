@@ -1,4 +1,4 @@
-import { Curso } from '@/types/colegio';
+import { Curso, BloqueInstitucional } from '@/types/colegio';
 import { Profesor } from '@/types/profesor';
 import { BloqueAsignado, validarAsignacionBloque } from '@/types/horario';
 import { PLANTILLAS_MINEDUC } from './mallasMineduc';
@@ -17,11 +17,13 @@ interface TareaBloque {
 export function generarHorarioAutomatico(params: {
   cursos: Curso[];
   profesores: Profesor[];
-  bloquesFijos: BloqueAsignado[]; // Solo los que tienen locked === true
+  bloquesFijos: BloqueAsignado[];
   diasActivos: string[];
   bloquesClase: number[];
-}): { generados: Omit<BloqueAsignado, 'id'>[]; sinAsignar: string[] } {
-  const { cursos, profesores, bloquesFijos, diasActivos, bloquesClase } = params;
+  bloquesInstitucionales?: BloqueInstitucional[]; // <--- AGREGAR
+}) {
+  const { cursos, profesores, bloquesFijos, diasActivos, bloquesClase, bloquesInstitucionales } = params;
+
 const normalizarTexto = (texto: string) =>
   texto
     .toLowerCase()
@@ -144,7 +146,9 @@ const normalizarTexto = (texto: string) =>
               room: tarea.room,
               todosLosBloques: agendaActual,
               bloquesClaseDisponibles: bloquesClase,
+              bloquesInstitucionales, // <--- AGREGAR
             });
+
 
             if (validacion.estado === 'valido') {
               const nuevo: Omit<BloqueAsignado, 'id'> = {
