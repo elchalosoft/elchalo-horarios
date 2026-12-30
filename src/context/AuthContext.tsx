@@ -43,44 +43,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setPerfil(null);
         setCargando(false);
-        if (pathname.startsWith('/dashboard')) {
+        if (pathname?.startsWith('/dashboard')) {
           router.push('/login');
         }
         return;
       }
 
       setUser(firebaseUser);
-      const refPerfil = doc(db, 'usuarios', firebaseUser.uid);
-      const snap = await getDoc(refPerfil);
 
-      let datosPerfil: PerfilUsuario;
-      if (snap.exists()) {
-        datosPerfil = snap.data() as PerfilUsuario;
-      } else {
-        // Primer inicio de sesión: crea perfil administrador por defecto
-const esMiCorreo = firebaseUser.email === 'elchalocorp@gmail.com'; // <-- Pon aquí tu correo real
-datosPerfil = {
-  uid: firebaseUser.uid,
-  email: firebaseUser.email || '',
-  nombre: firebaseUser.email?.split('@')[0] || 'Usuario',
-  rol: esMiCorreo ? 'superadmin' : 'admin',
-  colegioId: 'colegio_demo',
-};
+      // Perfil base por defecto
+      let datosPerfil: PerfilUsuario = {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        nombre: firebaseUser.email?.split('@')[0] || 'Administrador',
+        rol: 'superadmin',
+        colegioId: 'colegio_demo',
+      };
 
-        await setDoc(refPerfil, datosPerfil);
+      try {
+        const refPerfil = doc(db, 'usuarios', firebaseUser.uid);
+        const snap = await getDoc(refPerfil);
+
+        if (snap.exists()) {
+          datosPerfil = snap.data() as PerfilUsuario;
+        } else {
+          await setDoc(refPerfil, datosPerfil);
+        }
+      } catch (error) {
+        console.error('Aviso al leer perfil en Firestore:', error);
       }
 
       setPerfil(datosPerfil);
       setCargando(false);
 
-      // Restringir rutas de edición si el rol es 'docente' (solo lectura)
       const rutasSoloAdmin = [
         '/dashboard/configuracion',
         '/dashboard/profesores',
         '/dashboard/cursos-malla',
         '/dashboard/editor-horario',
+        '/dashboard/admin-colegios',
       ];
-      if (datosPerfil.rol === 'docente' && rutasSoloAdmin.some((r) => pathname.startsWith(r))) {
+      if (datosPerfil.rol === 'docente' && rutasSoloAdmin.some((r) => pathname?.startsWith(r))) {
         router.push('/dashboard/reportes');
       }
     });
