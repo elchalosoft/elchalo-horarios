@@ -17,14 +17,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
-
 export default function ReportesPage() {
   const [config, setConfig] = useState<ConfiguracionColegio | null>(null);
   const [cursos, setCursos] = useState<Curso[]>([]);
   const [profesores, setProfesores] = useState<Profesor[]>([]);
   const [bloquesAsignados, setBloquesAsignados] = useState<BloqueAsignado[]>([]);
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
 
   const [modoVista, setModoVista] = useState<'curso' | 'profesor'>('curso');
   const [entidadId, setEntidadId] = useState<string>('');

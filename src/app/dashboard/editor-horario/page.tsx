@@ -32,8 +32,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 
 
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
 
 export default function EditorHorarioPage() {
@@ -41,6 +40,8 @@ export default function EditorHorarioPage() {
   const [cursos, setCursos] = useState<Curso[]>([]);
   const [profesores, setProfesores] = useState<Profesor[]>([]);
   const [bloquesAsignados, setBloquesAsignados] = useState<BloqueAsignado[]>([]);
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
 
   const [cursoIdActivo, setCursoIdActivo] = useState<string>('');
   const [profesorSeleccionadoId, setProfesorSeleccionadoId] = useState<string>('');

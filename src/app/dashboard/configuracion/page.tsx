@@ -8,8 +8,7 @@ import { DIAS_SEMANA } from '@/types/profesor';
 import { Plus, Trash2, Save, Clock, Coffee, Utensils, BookOpen } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
 
 const BLOQUES_POR_DEFECTO: BloqueJornada[] = [
@@ -38,6 +37,9 @@ export default function ConfiguracionPage() {
   ]);
   const [bloques, setBloques] = useState<BloqueJornada[]>(BLOQUES_POR_DEFECTO);
   const [guardando, setGuardando] = useState(false);
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
   useEffect(() => {
     const cargar = async () => {

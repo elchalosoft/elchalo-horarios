@@ -18,10 +18,6 @@ import { Plus, Pencil, Trash2, Save, X, UserCheck, Search } from 'lucide-react';
 import { TODAS_ASIGNATURAS_MINEDUC } from '@/lib/mallasMineduc';
 import { useAuth } from '@/context/AuthContext';
 
-
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
-
 const BLOQUES_JORNADA: number[] = [ 1,2,3,4,5,6,7,8 ];
 
 
@@ -42,6 +38,8 @@ export default function ProfesoresPage() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
 
   const [rut, setRut] = useState('');
   const [name, setName] = useState('');

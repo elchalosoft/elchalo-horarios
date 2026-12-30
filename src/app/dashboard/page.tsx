@@ -16,8 +16,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 
 
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
 
 export default function DashboardHomePage() {
@@ -25,6 +24,8 @@ export default function DashboardHomePage() {
   const [horasLectivasTotales, setHorasLectivasTotales] = useState(0);
   const [totalCursos, setTotalCursos] = useState(0);
   const [horasMallaTotales, setHorasMallaTotales] = useState(0);
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
 
   useEffect(() => {
     const unsubProf = onSnapshot(

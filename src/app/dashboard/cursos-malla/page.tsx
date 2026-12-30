@@ -19,10 +19,6 @@ import { Sparkles } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
-
-
 const COLORES_SUGERIDOS = [
   '#3B82F6',
   '#10B981',
@@ -37,7 +33,8 @@ const COLORES_SUGERIDOS = [
 export default function CursosMallaPage() {
   const [cursos, setCursos] = useState<Curso[]>([]);
   const [cursoSeleccionado, setCursoSeleccionado] = useState<Curso | null>(null);
-
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
   const [nombreCurso, setNombreCurso] = useState('');
   const [nivelCurso, setNivelCurso] = useState('Enseñanza Media');
   const [salaCurso, setSalaCurso] = useState('');
