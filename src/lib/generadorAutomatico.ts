@@ -70,14 +70,16 @@ const normalizarTexto = (texto: string) =>
 
   // 2. Asignar cada tarea buscando el mejor espacio y docente disponible
   for (const tarea of tareas) {
-        const candidatosDocentes = profesores.filter(
+    const candidatosDocentes = profesores.filter(
       (p) =>
         p.active &&
+        !p.esPIE &&
         p.id &&
         p.specialties.some(
           (esp) => normalizarTexto(esp) === normalizarTexto(tarea.subjectName)
         )
     );
+
 
 
     if (candidatosDocentes.length === 0) {

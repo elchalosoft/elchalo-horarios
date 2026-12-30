@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/context/AuthContext';
 import { ConfiguracionColegio, Curso } from '@/types/colegio';
 import { Profesor, DIAS_SEMANA } from '@/types/profesor';
 import { BloqueAsignado } from '@/types/horario';
@@ -15,15 +16,15 @@ import {
   Utensils,
   FileSpreadsheet,
 } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
 
 export default function ReportesPage() {
+  const { perfil } = useAuth();
+  const colegioId = perfil?.colegioId || 'colegio_demo';
+
   const [config, setConfig] = useState<ConfiguracionColegio | null>(null);
   const [cursos, setCursos] = useState<Curso[]>([]);
   const [profesores, setProfesores] = useState<Profesor[]>([]);
   const [bloquesAsignados, setBloquesAsignados] = useState<BloqueAsignado[]>([]);
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
 
   const [modoVista, setModoVista] = useState<'curso' | 'profesor'>('curso');
   const [entidadId, setEntidadId] = useState<string>('');
@@ -60,8 +61,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
       unsubProf();
       unsubHorarios();
     };
-}, [colegioId]);
-
+  }, [colegioId, entidadId]);
 
   const cambiarModo = (nuevoModo: 'curso' | 'profesor') => {
     setModoVista(nuevoModo);
@@ -101,7 +101,9 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     if (!entidadId) return [];
     return modoVista === 'curso'
       ? bloquesAsignados.filter((b) => b.courseId === entidadId)
-      : bloquesAsignados.filter((b) => b.teacherId === entidadId);
+      : bloquesAsignados.filter(
+          (b) => b.teacherId === entidadId || b.pieTeacherId === entidadId
+        );
   }, [bloquesAsignados, modoVista, entidadId]);
 
   const tituloSeleccionado = useMemo(() => {
@@ -110,7 +112,9 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
       return c ? `Curso: ${c.nombre} (${c.sala})` : 'Selecciona un curso';
     }
     const p = profesores.find((item) => item.id === entidadId);
-    return p ? `Docente: ${p.name} (${p.maxWeeklyTeachingHours}h lectivas)` : 'Selecciona un docente';
+    return p
+      ? `Docente: ${p.name} ${p.esPIE ? '[PIE]' : ''} (${p.maxWeeklyTeachingHours}h lectivas)`
+      : 'Selecciona un docente';
   }, [modoVista, entidadId, cursos, profesores]);
 
   const exportarCSV = () => {
@@ -127,11 +131,14 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         const b = bloquesFiltrados.find(
           (item) =>
             item.day === dia.key &&
-            (item.startPeriod === period || (item.duration === 2 && item.startPeriod + 1 === period))
+            (item.startPeriod === period ||
+              (item.duration > 1 && period > item.startPeriod && period < item.startPeriod + item.duration))
         );
         if (!b) return 'Libre';
+
+        const infoPie = b.pieTeacherName ? ` [PIE: ${b.pieTeacherName}]` : '';
         return modoVista === 'curso'
-          ? `${b.subjectName} (${b.teacherName})`
+          ? `${b.subjectName} (${b.teacherName}${infoPie})`
           : `${b.subjectName} - ${b.courseName} (${b.room})`;
       });
       filas.push([fila.etiqueta, `${fila.inicio} - ${fila.fin}`, ...celdas]);
@@ -158,7 +165,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
             </span>
             <h1 className="text-2xl font-bold text-white">Reportes Horarios y PDF</h1>
             <p className="text-sm text-slate-400">
-              Visualiza e imprime las mallas finales por curso o por docente.
+              Visualiza e imprime las mallas finales por curso, docente o educadora PIE.
             </p>
           </div>
 
@@ -182,7 +189,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
           </div>
         </div>
 
-        {/* Barra de Filtros (se oculta al imprimir PDF) */}
+        {/* Barra de Filtros */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#1F2937] bg-[#111827] p-4 print:hidden">
           <div className="flex items-center gap-2 rounded-lg bg-[#0B1120] p-1">
             <button
@@ -207,7 +214,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
               }`}
             >
               <Users className="h-4 w-4" />
-              Vista por Profesor
+              Vista por Profesor / PIE
             </button>
           </div>
 
@@ -225,7 +232,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                   ))
                 : profesores.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name}
+                      {p.name} {p.esPIE ? '(PIE)' : ''}
                     </option>
                   ))}
             </select>
@@ -234,7 +241,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
 
         {/* Documento Imprimible */}
         <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-6 print:border-none print:bg-white print:p-2">
-          {/* Encabezado del Reporte */}
           <div className="mb-5 flex flex-wrap items-end justify-between border-b border-[#1F2937] pb-4 print:border-slate-300">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-blue-400 print:text-slate-600">
@@ -254,7 +260,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
               </span>
             </div>
           </div>
-
           {/* Tabla Horaria Final */}
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
@@ -317,8 +322,9 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                         const bloqueContinuacion = bloquesFiltrados.find(
                           (b) =>
                             b.day === dia.key &&
-                            b.duration === 2 &&
-                            b.startPeriod + 1 === period
+                            b.duration > 1 &&
+                            period > b.startPeriod &&
+                            period < b.startPeriod + b.duration
                         );
 
                         if (bloqueContinuacion) return null;
@@ -326,7 +332,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                         return (
                           <td
                             key={`${dia.key}-${period}`}
-                            rowSpan={bloqueInicio?.duration === 2 ? 2 : 1}
+                            rowSpan={bloqueInicio?.duration || 1}
                             className="border border-[#1F2937] p-2 align-middle print:border-slate-300"
                           >
                             {bloqueInicio ? (
@@ -342,6 +348,11 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                                     ? bloqueInicio.teacherName
                                     : `${bloqueInicio.courseName} • ${bloqueInicio.room}`}
                                 </p>
+                                {bloqueInicio.pieTeacherName && (
+                                  <p className="mt-0.5 text-[10px] font-medium text-purple-300 print:text-slate-700">
+                                    Codocencia PIE: {bloqueInicio.pieTeacherName}
+                                  </p>
+                                )}
                               </div>
                             ) : (
                               <div className="py-2 text-center text-[11px] text-slate-600 print:text-slate-400">

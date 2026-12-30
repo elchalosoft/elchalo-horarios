@@ -23,18 +23,19 @@ export function descargarPlantillaExcelProfesores() {
       Asignaturas: 'Matemática, Física',
       Horas_Contrato: 44,
       Horas_Lectivas: 28,
+      PIE: 'NO',
       Observaciones: 'Sin restricciones',
     },
     {
       Nombre: 'María Soto Vargas',
       RUT: '15.678.901-2',
-      Asignaturas: 'Lengua y Literatura, Lenguaje y Comunicación',
-      Horas_Contrato: 30,
-      Horas_Lectivas: 19,
-      Observaciones: 'Reunión PIE los viernes',
+      Asignaturas: 'Apoyo PIE / Codocencia, Aula de Recursos PIE',
+      Horas_Contrato: 40,
+      Horas_Lectivas: 26,
+      PIE: 'SI',
+      Observaciones: 'Educadora Diferencial 1° y 2° Medio',
     },
   ];
-
   const hoja = XLSX.utils.json_to_sheet(filasEjemplo);
   // Ajustar ancho de columnas
   hoja['!cols'] = [
@@ -81,6 +82,9 @@ export async function leerExcelProfesores(archivo: File): Promise<Omit<Profesor,
 
     const observaciones = String(fila['Observaciones'] || fila['observaciones'] || '').trim();
 
+        const pieTexto = String(fila['PIE'] || fila['pie'] || '').trim().toUpperCase();
+    const esPIE = pieTexto === 'SI' || pieTexto === 'SÍ' || pieTexto === 'TRUE' || pieTexto === '1';
+
     docentesProcesados.push({
       name: nombre,
       rut,
@@ -90,6 +94,7 @@ export async function leerExcelProfesores(archivo: File): Promise<Omit<Profesor,
       active: true,
       availability: crearMatrizDisponible(),
       observaciones,
+      esPIE,
     });
   });
 

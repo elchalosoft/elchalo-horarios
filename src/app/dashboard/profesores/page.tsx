@@ -81,6 +81,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
   const [contractHours, setContractHours] = useState(44);
   const [maxWeeklyTeachingHours, setMaxWeeklyTeachingHours] = useState(28);
   const [active, setActive] = useState(true);
+  const [esPIE, setEsPIE] = useState(false);
   const [observaciones, setObservaciones] = useState('');
   const [availability, setAvailability] = useState<MatrizDisponibilidad>(crearMatrizInicial());
 
@@ -116,6 +117,17 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     setObservaciones('');
     setAvailability(crearMatrizInicial());
     setModalAbierto(true);
+    setEsPIE(false);
+    <label className="flex cursor-pointer items-center gap-2 text-sm text-purple-300">
+  <input
+    type="checkbox"
+    checked={esPIE}
+    onChange={(e) => setEsPIE(e.target.checked)}
+    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-500"
+  />
+  Educadora Diferencial / Equipo PIE (Codocencia)
+</label>
+
   };
 
   const abrirEditar = (prof: Profesor) => {
@@ -129,6 +141,17 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     setObservaciones(prof.observaciones || '');
     setAvailability(prof.availability || crearMatrizInicial());
     setModalAbierto(true);
+    setEsPIE(Boolean(prof.esPIE));
+    <label className="flex cursor-pointer items-center gap-2 text-sm text-purple-300">
+  <input
+    type="checkbox"
+    checked={esPIE}
+    onChange={(e) => setEsPIE(e.target.checked)}
+    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-500"
+  />
+  Educadora Diferencial / Equipo PIE (Codocencia)
+</label>
+
   };
 
   const guardarProfesor = async (e: React.FormEvent) => {
@@ -148,10 +171,20 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         contractHours: Number(contractHours),
         maxWeeklyTeachingHours: Number(maxWeeklyTeachingHours),
         active,
+        esPIE,
         availability,
         observaciones: observaciones.trim(),
       };
 
+<label className="flex cursor-pointer items-center gap-2 text-sm text-purple-300">
+  <input
+    type="checkbox"
+    checked={esPIE}
+    onChange={(e) => setEsPIE(e.target.checked)}
+    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-500"
+  />
+  Educadora Diferencial / Equipo PIE (Codocencia)
+</label>
 
       if (editandoId) {
         await updateDoc(doc(db, 'colegios', colegioId, 'profesores', editandoId), payload);
@@ -284,7 +317,14 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 {profesoresFiltrados.map((prof) => (
                   <tr key={prof.id} className="transition hover:bg-slate-800/40">
                     <td className="px-4 py-3.5">
-                      <div className="font-medium text-white">{prof.name}</div>
+                      <div className="flex items-center gap-2 font-medium text-white">
+                        <span>{prof.name}</span>
+                        {prof.esPIE && (
+                          <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold text-purple-300">
+                            PIE
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-slate-400">{prof.rut || 'Sin RUT'}</div>
                     </td>
                     <td className="px-4 py-3.5">
@@ -497,8 +537,8 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                     className="w-full rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
                   />
                 </div>
-                <div className="flex items-end pb-2">
-                  <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
+                                <div className="flex flex-col justify-end gap-2 pb-1">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
                     <input
                       type="checkbox"
                       checked={active}
@@ -507,7 +547,18 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                     />
                     Docente activo en malla
                   </label>
+
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-purple-300">
+                    <input
+                      type="checkbox"
+                      checked={esPIE}
+                      onChange={(e) => setEsPIE(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-600"
+                    />
+                    Educadora Diferencial / Equipo PIE
+                  </label>
                 </div>
+
               </div>
 
               <div className="flex justify-end gap-3 border-t border-[#1F2937] pt-4">

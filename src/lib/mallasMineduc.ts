@@ -214,9 +214,12 @@ export const PLANTILLAS_MINEDUC: PlantillaMalla[] = [
 
 ];
 export const TODAS_ASIGNATURAS_MINEDUC: string[] = Array.from(
-  new Set(
-    PLANTILLAS_MINEDUC.flatMap((plantilla) =>
+  new Set([
+    ...PLANTILLAS_MINEDUC.flatMap((plantilla) =>
       plantilla.asignaturas.map((asig) => asig.nombre)
-    )
-  )
+    ),
+    'Apoyo PIE / Codocencia',
+    'Aula de Recursos PIE',
+  ])
 ).sort((a, b) => a.localeCompare(b, 'es'));
+

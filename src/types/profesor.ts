@@ -10,6 +10,7 @@ export interface Profesor {
   contractHours: number;
   maxWeeklyTeachingHours: number;
   active: boolean;
+  esPIE?: boolean;
   availability: MatrizDisponibilidad;
   observaciones?: string;
 }

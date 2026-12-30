@@ -9,6 +9,8 @@ export interface BloqueAsignado {
   color: string;
   teacherId: string;
   teacherName: string;
+    pieTeacherId?: string;   // <--- NUEVO: ID de la educadora diferencial en codocencia
+  pieTeacherName?: string;
   room: string;
   day: string;
   startPeriod: number;
@@ -81,12 +83,13 @@ export function validarAsignacionBloque(params: {
         mensaje: `Este curso ya tiene ${b.subjectName} en ese horario.`,
       };
     }
-    if (b.teacherId === teacher.id) {
+    if (b.teacherId === teacher.id || b.pieTeacherId === teacher.id) {
       return {
         estado: 'conflicto',
         mensaje: `Tope docente: ${teacher.name} ya está en ${b.courseName} (${b.subjectName}).`,
       };
     }
+
     if (b.room && room && b.room.toLowerCase() === room.toLowerCase()) {
       return {
         estado: 'conflicto',
