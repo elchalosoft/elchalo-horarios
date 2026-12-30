@@ -8,7 +8,36 @@ export interface PlantillaMalla {
 }
 
 export const PLANTILLAS_MINEDUC: PlantillaMalla[] = [
+    {
+    id: 'parvularia_media_jornada',
+    titulo: 'Educación Parvularia NT1/NT2 (Media Jornada - 22 hrs)',
+    descripcion: 'Bases Curriculares MINEDUC: Ámbitos y Núcleos de Aprendizaje (Pre-Kínder / Kínder)',
+    asignaturas: [
+      { nombre: 'Identidad y Autonomía / Convivencia (Desarrollo Personal)', color: '#84CC16', horasSemanales: 5, blockPattern: [ 1, 1, 1, 1, 1 ], requiereLaboratorio: false },
+      { nombre: 'Corporalidad y Movimiento (Psicomotricidad)', color: '#06B6D4', horasSemanales: 3, blockPattern: [ 2, 1 ], requiereLaboratorio: false },
+      { nombre: 'Lenguaje Verbal (Comunicación Integral)', color: '#3B82F6', horasSemanales: 5, blockPattern: [ 1, 1, 1, 1, 1 ], requiereLaboratorio: false },
+      { nombre: 'Lenguajes Artísticos (Música y Expresión)', color: '#EC4899', horasSemanales: 3, blockPattern: [ 2, 1 ], requiereLaboratorio: false },
+      { nombre: 'Exploración del Entorno Natural', color: '#10B981', horasSemanales: 2, blockPattern: [ 1, 1 ], requiereLaboratorio: false },
+      { nombre: 'Comprensión del Entorno Sociocultural', color: '#F59E0B', horasSemanales: 2, blockPattern: [ 1, 1 ], requiereLaboratorio: false },
+      { nombre: 'Pensamiento Matemático', color: '#EF4444', horasSemanales: 2, blockPattern: [ 1, 1 ], requiereLaboratorio: false },
+    ],
+  },
   {
+    id: 'parvularia_jec',
+    titulo: 'Educación Parvularia NT1/NT2 (JEC - 38 hrs)',
+    descripcion: 'Bases Curriculares MINEDUC Jornada Escolar Completa + Talleres de Juego',
+    asignaturas: [
+      { nombre: 'Identidad y Autonomía / Convivencia (Desarrollo Personal)', color: '#84CC16', horasSemanales: 8, blockPattern: [ 2, 2, 2, 2 ], requiereLaboratorio: false },
+      { nombre: 'Corporalidad y Movimiento (Psicomotricidad)', color: '#06B6D4', horasSemanales: 4, blockPattern: [ 2, 2 ], requiereLaboratorio: false },
+      { nombre: 'Lenguaje Verbal (Comunicación Integral)', color: '#3B82F6', horasSemanales: 8, blockPattern: [ 2, 2, 2, 2 ], requiereLaboratorio: false },
+      { nombre: 'Lenguajes Artísticos (Música y Expresión)', color: '#EC4899', horasSemanales: 4, blockPattern: [ 2, 2 ], requiereLaboratorio: false },
+      { nombre: 'Exploración del Entorno Natural', color: '#10B981', horasSemanales: 4, blockPattern: [ 2, 2 ], requiereLaboratorio: false },
+      { nombre: 'Comprensión del Entorno Sociocultural', color: '#F59E0B', horasSemanales: 4, blockPattern: [ 2, 2 ], requiereLaboratorio: false },
+      { nombre: 'Pensamiento Matemático', color: '#EF4444', horasSemanales: 6, blockPattern: [ 2, 2, 2 ], requiereLaboratorio: false },
+    ],
+  },
+
+    {
     id: 'basica_1_4',
     titulo: '1° a 4° Básico (JEC - 38 hrs)',
     descripcion: 'Plan de estudio oficial MINEDUC Jornada Escolar Completa',
@@ -254,8 +283,10 @@ export const TODAS_ASIGNATURAS_MINEDUC: string[] = Array.from(
     ...PLANTILLAS_MINEDUC.flatMap((plantilla) =>
       plantilla.asignaturas.map((asig) => asig.nombre)
     ),
+    'Educación Parvularia (Generalista)',
     'Apoyo PIE / Codocencia',
     'Aula de Recursos PIE',
   ])
 ).sort((a, b) => a.localeCompare(b, 'es'));
+
 

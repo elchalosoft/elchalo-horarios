@@ -1,6 +1,8 @@
 import { Curso } from '@/types/colegio';
 import { Profesor } from '@/types/profesor';
 import { BloqueAsignado, validarAsignacionBloque } from '@/types/horario';
+import { PLANTILLAS_MINEDUC } from './mallasMineduc';
+
 
 interface TareaBloque {
   courseId: string;
@@ -70,15 +72,24 @@ const normalizarTexto = (texto: string) =>
 
   // 2. Asignar cada tarea buscando el mejor espacio y docente disponible
   for (const tarea of tareas) {
+    const esNucleoParvulario = PLANTILLAS_MINEDUC
+      .filter((pl) => pl.id.startsWith('parvularia_'))
+      .some((pl) => pl.asignaturas.some((a) => normalizarTexto(a.nombre) === normalizarTexto(tarea.subjectName)));
+
     const candidatosDocentes = profesores.filter(
       (p) =>
         p.active &&
         !p.esPIE &&
         p.id &&
-        p.specialties.some(
+        (p.specialties.some(
           (esp) => normalizarTexto(esp) === normalizarTexto(tarea.subjectName)
-        )
+        ) ||
+          (esNucleoParvulario &&
+            p.specialties.some(
+              (esp) => normalizarTexto(esp) === normalizarTexto('Educación Parvularia (Generalista)')
+            )))
     );
+
 
 
 

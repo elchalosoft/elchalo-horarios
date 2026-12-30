@@ -175,14 +175,16 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 className="w-full rounded-lg border border-[#1F2937] bg-[#0B1120] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
               />
               <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={nivelCurso}
-                  onChange={(e) => setNivelCurso(e.target.value)}
-                  className="rounded-lg border border-[#1F2937] bg-[#0B1120] px-2.5 py-2 text-xs text-white"
-                >
-                  <option value="Enseñanza Básica">Enseñanza Básica</option>
-                  <option value="Enseñanza Media">Enseñanza Media</option>
-                </select>
+<select
+  value={nivelCurso}
+  onChange={(e) => setNivelCurso(e.target.value)}
+  className="rounded-lg border border-[#1F2937] bg-[#0B1120] px-2.5 py-2 text-xs text-white"
+>
+  <option value="Educación Parvularia">Educación Parvularia (NT1 / NT2)</option>
+  <option value="Enseñanza Básica">Enseñanza Básica</option>
+  <option value="Enseñanza Media">Enseñanza Media</option>
+</select>
+
                 <input
                   value={salaCurso}
                   onChange={(e) => setSalaCurso(e.target.value)}
