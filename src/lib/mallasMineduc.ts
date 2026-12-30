@@ -211,6 +211,42 @@ export const PLANTILLAS_MINEDUC: PlantillaMalla[] = [
       { nombre: 'Prevención de Riesgos y Seguridad Portuaria', color: '#F97316', horasSemanales: 6, blockPattern: [ 2, 2, 2 ], requiereLaboratorio: false },
     ],
   },
+  {
+    id: 'media_3_4_tp_enfermeria',
+    titulo: '3° y 4° Medio TP: Atención de Enfermería (42 hrs)',
+    descripcion: 'Sector Salud MINEDUC: Plan Común (16h) + Cuidados Clínicos y Prevención (26h)',
+    asignaturas: [
+      { nombre: 'Lengua y Literatura', color: '#3B82F6', horasSemanales: 3, blockPattern: [ 2, 1 ], requiereLaboratorio: false },
+      { nombre: 'Matemática', color: '#EF4444', horasSemanales: 3, blockPattern: [ 2, 1 ], requiereLaboratorio: false },
+      { nombre: 'Idioma Extranjero: Inglés', color: '#6366F1', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Educación Ciudadana', color: '#F59E0B', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Filosofía', color: '#8B5CF6', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Ciencias para la Ciudadanía', color: '#10B981', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: true },
+      { nombre: 'Orientación / Consejo de Curso', color: '#84CC16', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Cuidados Básicos de Enfermería y Control de Signos Vitales', color: '#06B6D4', horasSemanales: 8, blockPattern: [ 4, 4 ], requiereLaboratorio: true },
+      { nombre: 'Prevención de Infecciones y Bioseguridad Clínica', color: '#14B8A6', horasSemanales: 6, blockPattern: [ 3, 3 ], requiereLaboratorio: true },
+      { nombre: 'Atención Primaria, Salud Familiar y Adulto Mayor', color: '#EC4899', horasSemanales: 6, blockPattern: [ 3, 3 ], requiereLaboratorio: true },
+      { nombre: 'Primeros Auxilios y Registro Clínico', color: '#F97316', horasSemanales: 6, blockPattern: [ 2, 2, 2 ], requiereLaboratorio: true },
+    ],
+  },
+  {
+    id: 'media_3_4_tp_hoteleria',
+    titulo: '3° y 4° Medio TP: Servicios de Hotelería (42 hrs)',
+    descripcion: 'Sector Hotelería y Turismo MINEDUC: Plan Común (16h) + Recepción y Alojamiento (26h)',
+    asignaturas: [
+      { nombre: 'Lengua y Literatura', color: '#3B82F6', horasSemanales: 3, blockPattern: [ 2, 1 ], requiereLaboratorio: false },
+      { nombre: 'Matemática', color: '#EF4444', horasSemanales: 3, blockPattern: [ 2, 1 ], requiereLaboratorio: false },
+      { nombre: 'Idioma Extranjero: Inglés', color: '#6366F1', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Educación Ciudadana', color: '#F59E0B', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Filosofía', color: '#8B5CF6', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Ciencias para la Ciudadanía', color: '#10B981', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Orientación / Consejo de Curso', color: '#84CC16', horasSemanales: 2, blockPattern: [ 2 ], requiereLaboratorio: false },
+      { nombre: 'Recepción, Reservas y Atención al Huésped', color: '#06B6D4', horasSemanales: 8, blockPattern: [ 4, 4 ], requiereLaboratorio: true },
+      { nombre: 'Organización y Operaciones de Pisos (Housekeeping)', color: '#A855F7', horasSemanales: 6, blockPattern: [ 3, 3 ], requiereLaboratorio: true },
+      { nombre: 'Servicios de Comedor, Bar y Banquetería', color: '#F97316', horasSemanales: 6, blockPattern: [ 3, 3 ], requiereLaboratorio: true },
+      { nombre: 'Gestión Turística, Calidad e Inglés Aplicado', color: '#14B8A6', horasSemanales: 6, blockPattern: [ 2, 2, 2 ], requiereLaboratorio: false },
+    ],
+  },
 
 ];
 export const TODAS_ASIGNATURAS_MINEDUC: string[] = Array.from(
