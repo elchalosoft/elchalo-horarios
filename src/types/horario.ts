@@ -30,6 +30,7 @@ export function validarAsignacionBloque(params: {
   room: string;
   todosLosBloques: BloqueAsignado[];
   bloquesClaseDisponibles: number[];
+  bloqueIgnoradoId?: string; 
 }): ResultadoValidacion {
   const {
     day,
@@ -40,6 +41,7 @@ export function validarAsignacionBloque(params: {
     room,
     todosLosBloques,
     bloquesClaseDisponibles,
+    bloqueIgnoradoId,
   } = params;
 
   const periodosAUsar = Array.from({ length: duration }, (_, i) => startPeriod + i);
@@ -67,6 +69,7 @@ export function validarAsignacionBloque(params: {
 
   // 3. Verificar topes horarios en otros cursos (profesor, sala o mismo curso ocupado)
   for (const b of todosLosBloques) {
+    if (bloqueIgnoradoId && b.id === bloqueIgnoradoId) continue;
     if (b.day !== day) continue;
     const periodosOcupados = Array.from({ length: b.duration }, (_, i) => b.startPeriod + i);
     const hayCruce = periodosAUsar.some((p) => periodosOcupados.includes(p));

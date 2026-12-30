@@ -11,12 +11,12 @@ import {
   deleteDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { generarHorarioAutomatico } from '@/lib/generadorAutomatico';
-import { Wand2 } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { ConfiguracionColegio, Curso, AsignaturaMalla } from '@/types/colegio';
 import { Profesor, DIAS_SEMANA } from '@/types/profesor';
 import { BloqueAsignado, validarAsignacionBloque } from '@/types/horario';
+import { generarHorarioAutomatico } from '@/lib/generadorAutomatico';
+import { calcularOpcionesResolucion, OpcionResolucion } from '@/lib/resolutorConflictos';
 import {
   Lock,
   Unlock,
@@ -27,6 +27,7 @@ import {
   GripVertical,
   Coffee,
   Utensils,
+  Wand2,
 } from 'lucide-react';
 
 const COLEGIO_ID = 'colegio_demo';
@@ -41,10 +42,21 @@ export default function EditorHorarioPage() {
   const [profesorSeleccionadoId, setProfesorSeleccionadoId] = useState<string>('');
   const [duracionArrastre, setDuracionArrastre] = useState<number>(1);
   const [asignaturaArrastrada, setAsignaturaArrastrada] = useState<AsignaturaMalla | null>(null);
+  const [bloqueArrastradoExistente, setBloqueArrastradoExistente] = useState<BloqueAsignado | null>(null);
   const [celdaHover, setCeldaHover] = useState<{ day: string; period: number } | null>(null);
+  const [generandoAuto, setGenerandoAuto] = useState(false);
+
   const [feedbackBanner, setFeedbackBanner] = useState<{
     tipo: 'valido' | 'advertencia' | 'conflicto';
     texto: string;
+  } | null>(null);
+
+  const [modalConflicto, setModalConflicto] = useState<{
+    bloqueMovido: BloqueAsignado;
+    destinoDay: string;
+    destinoPeriod: number;
+    motivo: string;
+    opciones: OpcionResolucion[];
   } | null>(null);
 
   useEffect(() => {
@@ -128,9 +140,65 @@ export default function EditorHorarioPage() {
     () => bloquesAsignados.filter((b) => b.courseId === cursoIdActivo),
     [bloquesAsignados, cursoIdActivo]
   );
-
   const handleDropEnCelda = async (day: string, period: number) => {
     setCeldaHover(null);
+
+    // CASO 1: Mover una tarjeta que ya estaba ubicada en la grilla
+    if (bloqueArrastradoExistente) {
+      const bloque = bloqueArrastradoExistente;
+      setBloqueArrastradoExistente(null);
+
+      if (bloque.day === day && bloque.startPeriod === period) return;
+
+      const docenteBloque = profesores.find((p) => p.id === bloque.teacherId);
+      if (!docenteBloque) return;
+
+      const resultado = validarAsignacionBloque({
+        day,
+        startPeriod: period,
+        duration: bloque.duration,
+        courseId: bloque.courseId,
+        teacher: docenteBloque,
+        room: bloque.room,
+        todosLosBloques: bloquesAsignados,
+        bloquesClaseDisponibles: numerosBloquesClase,
+        bloqueIgnoradoId: bloque.id,
+      });
+
+      if (resultado.estado !== 'conflicto') {
+        await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloque.id!), {
+          day,
+          startPeriod: period,
+        });
+        setFeedbackBanner({
+          tipo: resultado.estado,
+          texto: `Bloque reubicado: ${resultado.mensaje}`,
+        });
+        return;
+      }
+
+      const { motivoConflicto, opciones } = calcularOpcionesResolucion({
+        bloqueMovido: bloque,
+        destinoDay: day,
+        destinoPeriod: period,
+        todosLosBloques: bloquesAsignados,
+        profesores,
+        cursos,
+        diasActivos: diasActivos.map((d) => d.key),
+        bloquesClase: numerosBloquesClase,
+      });
+
+      setModalConflicto({
+        bloqueMovido: bloque,
+        destinoDay: day,
+        destinoPeriod: period,
+        motivo: motivoConflicto,
+        opciones,
+      });
+      return;
+    }
+
+    // CASO 2: Arrastrar una asignatura nueva desde la izquierda
     if (!asignaturaArrastrada || !cursoActivo?.id || !profesorActivo?.id) return;
 
     const resultado = validarAsignacionBloque({
@@ -166,6 +234,66 @@ export default function EditorHorarioPage() {
     setAsignaturaArrastrada(null);
   };
 
+  const aplicarSolucionConflicto = async (opcion: OpcionResolucion) => {
+    if (!modalConflicto) return;
+    const { bloqueMovido, destinoDay, destinoPeriod } = modalConflicto;
+    const batch = writeBatch(db);
+
+    if (opcion.tipo === 'swap' || opcion.tipo === 'desplazar') {
+      opcion.cambios?.forEach((c) => {
+        batch.update(doc(db, 'colegios', COLEGIO_ID, 'horarios', c.id), {
+          day: c.day,
+          startPeriod: c.startPeriod,
+        });
+      });
+      await batch.commit();
+      setFeedbackBanner({
+        tipo: 'valido',
+        texto: `Solución aplicada: ${opcion.titulo}`,
+      });
+    } else if (opcion.tipo === 'recalcular_todo') {
+      const fijos = bloquesAsignados
+        .filter((b) => b.locked && b.id !== bloqueMovido.id)
+        .concat([{ ...bloqueMovido, day: destinoDay, startPeriod: destinoPeriod, locked: true }]);
+
+      const { generados, sinAsignar } = generarHorarioAutomatico({
+        cursos,
+        profesores,
+        bloquesFijos: fijos,
+        diasActivos: diasActivos.map((d) => d.key),
+        bloquesClase: numerosBloquesClase,
+      });
+
+      bloquesAsignados
+        .filter((b) => !b.locked && b.id !== bloqueMovido.id)
+        .forEach((b) => {
+          if (b.id) batch.delete(doc(db, 'colegios', COLEGIO_ID, 'horarios', b.id));
+        });
+
+      batch.update(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloqueMovido.id!), {
+        day: destinoDay,
+        startPeriod: destinoPeriod,
+        locked: true,
+      });
+
+      generados.forEach((nuevo) => {
+        const ref = doc(collection(db, 'colegios', COLEGIO_ID, 'horarios'));
+        batch.set(ref, nuevo);
+      });
+
+      await batch.commit();
+      setFeedbackBanner({
+        tipo: sinAsignar.length > 0 ? 'advertencia' : 'valido',
+        texto:
+          sinAsignar.length > 0
+            ? `Malla recalculada con ${sinAsignar.length} bloques pendientes.`
+            : 'Malla recalculada con éxito manteniendo tu bloque fijo.',
+      });
+    }
+
+    setModalConflicto(null);
+  };
+
   const toggleCandado = async (bloque: BloqueAsignado) => {
     if (!bloque.id) return;
     await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloque.id), {
@@ -177,7 +305,6 @@ export default function EditorHorarioPage() {
     if (!bloque.id || bloque.locked) return;
     await deleteDoc(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloque.id));
   };
-    const [generandoAuto, setGenerandoAuto] = useState(false);
 
   const ejecutarGeneradorAutomatico = async () => {
     if (
@@ -203,12 +330,10 @@ export default function EditorHorarioPage() {
 
       const batch = writeBatch(db);
 
-      // Eliminar los bloques anteriores que no tenían candado
       bloquesSinCandado.forEach((b) => {
         if (b.id) batch.delete(doc(db, 'colegios', COLEGIO_ID, 'horarios', b.id));
       });
 
-      // Guardar los nuevos bloques generados
       generados.forEach((nuevo) => {
         const ref = doc(collection(db, 'colegios', COLEGIO_ID, 'horarios'));
         batch.set(ref, nuevo);
@@ -237,11 +362,10 @@ export default function EditorHorarioPage() {
       setGenerandoAuto(false);
     }
   };
-
   return (
     <div className="min-h-screen bg-[#0B1120] p-6 text-slate-100">
       <div className="mx-auto max-w-7xl space-y-5">
-        {/* Encabezado y Selectores Principales */}
+        {/* Encabezado y Selectores */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-blue-400">
@@ -264,23 +388,11 @@ export default function EditorHorarioPage() {
                   </option>
                 ))}
               </select>
-                          <div className="pt-4">
-              <button
-                type="button"
-                onClick={ejecutarGeneradorAutomatico}
-                disabled={generandoAuto}
-                className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-blue-500/20 transition hover:bg-blue-600 disabled:opacity-50"
-              >
-                <Wand2 className="h-4 w-4" />
-                {generandoAuto ? 'Calculando...' : 'Generar Automático'}
-              </button>
-            </div>
-
             </div>
 
             <div>
               <label className="mb-1 block text-[11px] text-slate-400">
-                Docente que se asignará
+                Docente (para asignación manual)
               </label>
               <select
                 value={profesorSeleccionadoId}
@@ -294,10 +406,22 @@ export default function EditorHorarioPage() {
                 ))}
               </select>
             </div>
+
+            <div className="pt-4">
+              <button
+                type="button"
+                onClick={ejecutarGeneradorAutomatico}
+                disabled={generandoAuto}
+                className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-blue-500/20 transition hover:bg-blue-600 disabled:opacity-50"
+              >
+                <Wand2 className="h-4 w-4" />
+                {generandoAuto ? 'Calculando...' : 'Generar Automático'}
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Banner de Feedback en Tiempo Real */}
+        {/* Banner de Feedback */}
         {feedbackBanner && (
           <div
             className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-medium ${
@@ -325,16 +449,15 @@ export default function EditorHorarioPage() {
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Panel Izquierdo: Asignaturas Arrastrables del Curso */}
+          {/* Panel Izquierdo: Asignaturas Arrastrables */}
           <div className="space-y-4 rounded-xl border border-[#1F2937] bg-[#111827] p-4 lg:col-span-3">
             <div>
               <h2 className="text-sm font-bold text-white">Asignaturas del Curso</h2>
               <p className="text-xs text-slate-400">
-                Elige bloque simple o doble y arrastra hacia la grilla.
+                Arrastra una asignatura nueva o mueve cualquier tarjeta ya puesta en la grilla.
               </p>
             </div>
 
-            {/* Selector de duración (1 o 2 bloques) */}
             <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#0B1120] p-1">
               <button
                 type="button"
@@ -360,7 +483,6 @@ export default function EditorHorarioPage() {
               </button>
             </div>
 
-            {/* Tarjetas Arrastrables */}
             <div className="space-y-2.5">
               {cursoActivo?.malla?.map((asig) => {
                 const asignadas = bloquesDelCurso
@@ -372,7 +494,10 @@ export default function EditorHorarioPage() {
                   <div
                     key={asig.id}
                     draggable
-                    onDragStart={() => setAsignaturaArrastrada(asig)}
+                    onDragStart={() => {
+                      setAsignaturaArrastrada(asig);
+                      setBloqueArrastradoExistente(null);
+                    }}
                     onDragEnd={() => {
                       setAsignaturaArrastrada(null);
                       setCeldaHover(null);
@@ -473,43 +598,65 @@ export default function EditorHorarioPage() {
                         const bloqueContinuacion = bloquesDelCurso.find(
                           (b) =>
                             b.day === dia.key &&
-                            b.duration === 2 &&
-                            b.startPeriod + 1 === period
+                            b.duration > 1 &&
+                            period > b.startPeriod &&
+                            period < b.startPeriod + b.duration
                         );
 
                         if (bloqueContinuacion) return null;
 
+                        const estaEnHover =
+                          celdaHover?.day === dia.key && celdaHover?.period === period;
+
                         let claseHover = 'border-[#1F2937] bg-[#0B1120]/70 hover:border-slate-700';
-                        if (
-                          asignaturaArrastrada &&
-                          celdaHover?.day === dia.key &&
-                          celdaHover?.period === period &&
-                          cursoActivo?.id &&
-                          profesorActivo
-                        ) {
-                          const prev = validarAsignacionBloque({
-                            day: dia.key,
-                            startPeriod: period,
-                            duration: duracionArrastre,
-                            courseId: cursoActivo.id,
-                            teacher: profesorActivo,
-                            room: cursoActivo.sala,
-                            todosLosBloques: bloquesAsignados,
-                            bloquesClaseDisponibles: numerosBloquesClase,
-                          });
-                          if (prev.estado === 'valido') {
-                            claseHover = 'border-emerald-500 bg-emerald-500/20';
-                          } else if (prev.estado === 'advertencia') {
-                            claseHover = 'border-amber-500 bg-amber-500/20';
-                          } else {
-                            claseHover = 'border-red-500 bg-red-500/20';
+                        if (estaEnHover && cursoActivo?.id) {
+                          if (asignaturaArrastrada && profesorActivo) {
+                            const prev = validarAsignacionBloque({
+                              day: dia.key,
+                              startPeriod: period,
+                              duration: duracionArrastre,
+                              courseId: cursoActivo.id,
+                              teacher: profesorActivo,
+                              room: cursoActivo.sala,
+                              todosLosBloques: bloquesAsignados,
+                              bloquesClaseDisponibles: numerosBloquesClase,
+                            });
+                            claseHover =
+                              prev.estado === 'valido'
+                                ? 'border-emerald-500 bg-emerald-500/20'
+                                : prev.estado === 'advertencia'
+                                ? 'border-amber-500 bg-amber-500/20'
+                                : 'border-red-500 bg-red-500/20';
+                          } else if (bloqueArrastradoExistente) {
+                            const docMov = profesores.find(
+                              (p) => p.id === bloqueArrastradoExistente.teacherId
+                            );
+                            if (docMov) {
+                              const prev = validarAsignacionBloque({
+                                day: dia.key,
+                                startPeriod: period,
+                                duration: bloqueArrastradoExistente.duration,
+                                courseId: bloqueArrastradoExistente.courseId,
+                                teacher: docMov,
+                                room: bloqueArrastradoExistente.room,
+                                todosLosBloques: bloquesAsignados,
+                                bloquesClaseDisponibles: numerosBloquesClase,
+                                bloqueIgnoradoId: bloqueArrastradoExistente.id,
+                              });
+                              claseHover =
+                                prev.estado === 'valido'
+                                  ? 'border-emerald-500 bg-emerald-500/20'
+                                  : prev.estado === 'advertencia'
+                                  ? 'border-amber-500 bg-amber-500/20'
+                                  : 'border-red-500 bg-red-500/20';
+                            }
                           }
                         }
 
                         return (
                           <td
                             key={`${dia.key}-${period}`}
-                            rowSpan={bloqueInicio?.duration === 2 ? 2 : 1}
+                            rowSpan={bloqueInicio?.duration || 1}
                             onDragOver={(e) => {
                               e.preventDefault();
                               setCeldaHover({ day: dia.key, period });
@@ -519,9 +666,22 @@ export default function EditorHorarioPage() {
                           >
                             {bloqueInicio ? (
                               <div
+                                draggable={!bloqueInicio.locked}
+                                onDragStart={() => {
+                                  if (!bloqueInicio.locked) {
+                                    setBloqueArrastradoExistente(bloqueInicio);
+                                    setAsignaturaArrastrada(null);
+                                  }
+                                }}
+                                onDragEnd={() => {
+                                  setBloqueArrastradoExistente(null);
+                                  setCeldaHover(null);
+                                }}
                                 style={{ borderLeftColor: bloqueInicio.color }}
                                 className={`flex flex-col justify-between rounded-lg border border-slate-700/80 border-l-4 bg-[#0B1120] p-2 shadow-sm ${
-                                  bloqueInicio.duration === 2 ? 'min-h-[104px]' : 'min-h-[48px]'
+                                  !bloqueInicio.locked ? 'cursor-grab active:cursor-grabbing' : ''
+                                } ${
+                                  bloqueInicio.duration >= 2 ? 'min-h-[104px]' : 'min-h-[48px]'
                                 }`}
                               >
                                 <div className="flex items-start justify-between gap-1">
@@ -559,9 +719,9 @@ export default function EditorHorarioPage() {
                                 </div>
                                 <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
                                   <span className="truncate">{bloqueInicio.teacherName}</span>
-                                  {bloqueInicio.duration === 2 && (
+                                  {bloqueInicio.duration > 1 && (
                                     <span className="rounded bg-blue-500/20 px-1 text-[10px] text-blue-300">
-                                      2h
+                                      {bloqueInicio.duration}h
                                     </span>
                                   )}
                                 </div>
@@ -584,6 +744,63 @@ export default function EditorHorarioPage() {
           </div>
         </div>
       </div>
+
+      {/* Modal de Resolución Automática de Conflictos */}
+      {modalConflicto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-[#1F2937] bg-[#111827] p-6 shadow-2xl">
+            <div className="mb-4 flex items-start gap-3">
+              <div className="rounded-lg bg-red-500/15 p-2 text-red-400">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white">Conflicto Horario Detectado</h3>
+                <p className="mt-1 text-xs text-red-300">{modalConflicto.motivo}</p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Soluciones calculadas automáticamente:
+              </p>
+
+              {modalConflicto.opciones.map((op) => (
+                <div
+                  key={op.id}
+                  className="rounded-xl border border-[#1F2937] bg-[#0B1120] p-3.5 transition hover:border-blue-500/50"
+                >
+                  <p className="text-sm font-semibold text-white">{op.titulo}</p>
+                  <p className="mt-1 text-xs text-slate-400">{op.descripcion}</p>
+                  <button
+                    type="button"
+                    onClick={() => aplicarSolucionConflicto(op)}
+                    className="mt-3 rounded-lg bg-[#3B82F6] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-600"
+                  >
+                    Aplicar esta solución
+                  </button>
+                </div>
+              ))}
+
+              {modalConflicto.opciones.length === 0 && (
+                <p className="rounded-lg border border-[#1F2937] bg-[#0B1120] p-3 text-xs text-slate-400">
+                  No hay un reacomodo automático posible sin violar bloques con candado o
+                  restricciones de disponibilidad docente.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end border-t border-[#1F2937] pt-4">
+              <button
+                type="button"
+                onClick={() => setModalConflicto(null)}
+                className="rounded-lg border border-[#1F2937] px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              >
+                Cancelar movimiento
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
