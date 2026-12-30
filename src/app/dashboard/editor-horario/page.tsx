@@ -29,8 +29,12 @@ import {
   Utensils,
   Wand2,
 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
-const COLEGIO_ID = 'colegio_demo';
+
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
 export default function EditorHorarioPage() {
   const [config, setConfig] = useState<ConfiguracionColegio | null>(null);
@@ -60,17 +64,17 @@ export default function EditorHorarioPage() {
   } | null>(null);
 
   useEffect(() => {
-    getDoc(doc(db, 'colegios', COLEGIO_ID)).then((snap) => {
+    getDoc(doc(db, 'colegios', colegioId)).then((snap) => {
       if (snap.exists()) setConfig(snap.data() as ConfiguracionColegio);
     });
 
-    const unsubCursos = onSnapshot(collection(db, 'colegios', COLEGIO_ID, 'cursos'), (snap) => {
+    const unsubCursos = onSnapshot(collection(db, 'colegios', colegioId, 'cursos'), (snap) => {
       const lista = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Curso, 'id'>) }));
       setCursos(lista);
       if (lista.length > 0 && !cursoIdActivo) setCursoIdActivo(lista[0].id || '');
     });
 
-    const unsubProf = onSnapshot(collection(db, 'colegios', COLEGIO_ID, 'profesores'), (snap) => {
+    const unsubProf = onSnapshot(collection(db, 'colegios', colegioId, 'profesores'), (snap) => {
       const lista = snap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<Profesor, 'id'>) }))
         .filter((p) => p.active);
@@ -81,7 +85,7 @@ export default function EditorHorarioPage() {
     });
 
     const unsubHorarios = onSnapshot(
-      collection(db, 'colegios', COLEGIO_ID, 'horarios'),
+      collection(db, 'colegios', colegioId, 'horarios'),
       (snap) => {
         const lista = snap.docs.map((d) => ({
           id: d.id,
@@ -96,7 +100,8 @@ export default function EditorHorarioPage() {
       unsubProf();
       unsubHorarios();
     };
-  }, [cursoIdActivo, profesorSeleccionadoId]);
+}, [colegioId, cursoIdActivo, profesorSeleccionadoId]);
+
 
   const cursoActivo = useMemo(
     () => cursos.find((c) => c.id === cursoIdActivo) || null,
@@ -166,7 +171,7 @@ export default function EditorHorarioPage() {
       });
 
       if (resultado.estado !== 'conflicto') {
-        await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloque.id!), {
+        await updateDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id!), {
           day,
           startPeriod: period,
         });
@@ -230,7 +235,7 @@ export default function EditorHorarioPage() {
       locked: false,
     };
 
-    await addDoc(collection(db, 'colegios', COLEGIO_ID, 'horarios'), nuevoBloque);
+    await addDoc(collection(db, 'colegios', colegioId, 'horarios'), nuevoBloque);
     setAsignaturaArrastrada(null);
   };
 
@@ -241,7 +246,7 @@ export default function EditorHorarioPage() {
 
     if (opcion.tipo === 'swap' || opcion.tipo === 'desplazar') {
       opcion.cambios?.forEach((c) => {
-        batch.update(doc(db, 'colegios', COLEGIO_ID, 'horarios', c.id), {
+        batch.update(doc(db, 'colegios', colegioId, 'horarios', c.id), {
           day: c.day,
           startPeriod: c.startPeriod,
         });
@@ -267,17 +272,17 @@ export default function EditorHorarioPage() {
       bloquesAsignados
         .filter((b) => !b.locked && b.id !== bloqueMovido.id)
         .forEach((b) => {
-          if (b.id) batch.delete(doc(db, 'colegios', COLEGIO_ID, 'horarios', b.id));
+          if (b.id) batch.delete(doc(db, 'colegios', colegioId, 'horarios', b.id));
         });
 
-      batch.update(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloqueMovido.id!), {
+      batch.update(doc(db, 'colegios', colegioId, 'horarios', bloqueMovido.id!), {
         day: destinoDay,
         startPeriod: destinoPeriod,
         locked: true,
       });
 
       generados.forEach((nuevo) => {
-        const ref = doc(collection(db, 'colegios', COLEGIO_ID, 'horarios'));
+        const ref = doc(collection(db, 'colegios', colegioId, 'horarios'));
         batch.set(ref, nuevo);
       });
 
@@ -296,14 +301,14 @@ export default function EditorHorarioPage() {
 
   const toggleCandado = async (bloque: BloqueAsignado) => {
     if (!bloque.id) return;
-    await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloque.id), {
+    await updateDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id), {
       locked: !bloque.locked,
     });
   };
 
   const eliminarBloque = async (bloque: BloqueAsignado) => {
     if (!bloque.id || bloque.locked) return;
-    await deleteDoc(doc(db, 'colegios', COLEGIO_ID, 'horarios', bloque.id));
+    await deleteDoc(doc(db, 'colegios', colegioId, 'horarios', bloque.id));
   };
 
   const ejecutarGeneradorAutomatico = async () => {
@@ -331,11 +336,11 @@ export default function EditorHorarioPage() {
       const batch = writeBatch(db);
 
       bloquesSinCandado.forEach((b) => {
-        if (b.id) batch.delete(doc(db, 'colegios', COLEGIO_ID, 'horarios', b.id));
+        if (b.id) batch.delete(doc(db, 'colegios', colegioId, 'horarios', b.id));
       });
 
       generados.forEach((nuevo) => {
-        const ref = doc(collection(db, 'colegios', COLEGIO_ID, 'horarios'));
+        const ref = doc(collection(db, 'colegios', colegioId, 'horarios'));
         batch.set(ref, nuevo);
       });
 

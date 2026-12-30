@@ -6,7 +6,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 
-export type RolUsuario = 'admin' | 'docente';
+export type RolUsuario = 'superadmin' | 'admin' | 'docente';
 
 export interface PerfilUsuario {
   uid: string;
@@ -58,13 +58,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         datosPerfil = snap.data() as PerfilUsuario;
       } else {
         // Primer inicio de sesión: crea perfil administrador por defecto
-        datosPerfil = {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email || '',
-          nombre: firebaseUser.email?.split('@')[0] || 'Usuario',
-          rol: 'admin',
-          colegioId: 'colegio_demo',
-        };
+const esMiCorreo = firebaseUser.email === 'elchalocorp@gmail.com'; // <-- Pon aquí tu correo real
+datosPerfil = {
+  uid: firebaseUser.uid,
+  email: firebaseUser.email || '',
+  nombre: firebaseUser.email?.split('@')[0] || 'Usuario',
+  rol: esMiCorreo ? 'superadmin' : 'admin',
+  colegioId: 'colegio_demo',
+};
+
         await setDoc(refPerfil, datosPerfil);
       }
 

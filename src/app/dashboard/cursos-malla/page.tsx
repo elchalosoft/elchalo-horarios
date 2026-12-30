@@ -16,9 +16,12 @@ import { AsignaturaMalla, Curso } from '@/types/colegio';
 import { Plus, Trash2, BookOpen, FlaskConical } from 'lucide-react';
 import { PLANTILLAS_MINEDUC } from '@/lib/mallasMineduc';
 import { Sparkles } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
 
-const COLEGIO_ID = 'colegio_demo';
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
 const COLORES_SUGERIDOS = [
   '#3B82F6',
@@ -46,7 +49,7 @@ export default function CursosMallaPage() {
   const [asigLab, setAsigLab] = useState(false);
 
   useEffect(() => {
-    const q = query(collection(db, 'colegios', COLEGIO_ID, 'cursos'), orderBy('nombre', 'asc'));
+    const q = query(collection(db, 'colegios', colegioId, 'cursos'), orderBy('nombre', 'asc'));
     const unsub = onSnapshot(q, (snap) => {
       const lista = snap.docs.map((d) => ({
         id: d.id,
@@ -61,7 +64,7 @@ export default function CursosMallaPage() {
       }
     });
     return () => unsub();
-  }, [cursoSeleccionado?.id]);
+}, [colegioId, cursoSeleccionado?.id]);
 
   const crearCurso = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +76,7 @@ export default function CursosMallaPage() {
       sala: salaCurso.trim() || `Sala ${nombreCurso.trim()}`,
       malla: [],
     };
-    const ref = await addDoc(collection(db, 'colegios', COLEGIO_ID, 'cursos'), nuevo);
+    const ref = await addDoc(collection(db, 'colegios', colegioId, 'cursos'), nuevo);
     setCursoSeleccionado({ id: ref.id, ...nuevo });
     setNombreCurso('');
     setSalaCurso('');
@@ -81,7 +84,7 @@ export default function CursosMallaPage() {
 
   const eliminarCurso = async (id: string) => {
     if (!confirm('¿Eliminar este curso y toda su malla curricular?')) return;
-    await deleteDoc(doc(db, 'colegios', COLEGIO_ID, 'cursos', id));
+    await deleteDoc(doc(db, 'colegios', colegioId, 'cursos', id));
     if (cursoSeleccionado?.id === id) setCursoSeleccionado(null);
   };
 
@@ -104,7 +107,7 @@ export default function CursosMallaPage() {
     };
 
     const mallaActualizada = [...(cursoSeleccionado.malla || []), nuevaAsig];
-    await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'cursos', cursoSeleccionado.id), {
+    await updateDoc(doc(db, 'colegios', colegioId, 'cursos', cursoSeleccionado.id), {
       malla: mallaActualizada,
     });
 
@@ -115,7 +118,7 @@ export default function CursosMallaPage() {
   const eliminarAsignatura = async (asigId: string) => {
     if (!cursoSeleccionado?.id) return;
     const mallaActualizada = cursoSeleccionado.malla.filter((a) => a.id !== asigId);
-    await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'cursos', cursoSeleccionado.id), {
+    await updateDoc(doc(db, 'colegios', colegioId, 'cursos', cursoSeleccionado.id), {
       malla: mallaActualizada,
     });
   };
@@ -137,7 +140,7 @@ export default function CursosMallaPage() {
     id: `mineduc_${Date.now()}_${idx}`,
   }));
 
-  await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'cursos', cursoSeleccionado.id), {
+  await updateDoc(doc(db, 'colegios', colegioId, 'cursos', cursoSeleccionado.id), {
     malla: nuevasAsignaturas,
   });
 };

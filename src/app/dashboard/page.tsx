@@ -13,8 +13,12 @@ import {
   Clock,
   CheckCircle2,
 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
-const COLEGIO_ID = 'colegio_demo';
+
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
 export default function DashboardHomePage() {
   const [totalProfesores, setTotalProfesores] = useState(0);
@@ -24,7 +28,7 @@ export default function DashboardHomePage() {
 
   useEffect(() => {
     const unsubProf = onSnapshot(
-      collection(db, 'colegios', COLEGIO_ID, 'profesores'),
+      collection(db, 'colegios', colegioId, 'profesores'),
       (snap) => {
         setTotalProfesores(snap.size);
         let horas = 0;
@@ -37,7 +41,7 @@ export default function DashboardHomePage() {
     );
 
     const unsubCursos = onSnapshot(
-      collection(db, 'colegios', COLEGIO_ID, 'cursos'),
+      collection(db, 'colegios', colegioId, 'cursos'),
       (snap) => {
         setTotalCursos(snap.size);
         let horasMalla = 0;
@@ -55,7 +59,8 @@ export default function DashboardHomePage() {
       unsubProf();
       unsubCursos();
     };
-  }, []);
+}, [colegioId]);
+
 
   return (
     <div className="min-h-screen bg-[#0B1120] p-6 text-slate-100">

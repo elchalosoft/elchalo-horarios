@@ -15,8 +15,10 @@ import {
   Utensils,
   FileSpreadsheet,
 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
-const COLEGIO_ID = 'colegio_demo';
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
 
 export default function ReportesPage() {
   const [config, setConfig] = useState<ConfiguracionColegio | null>(null);
@@ -28,23 +30,23 @@ export default function ReportesPage() {
   const [entidadId, setEntidadId] = useState<string>('');
 
   useEffect(() => {
-    getDoc(doc(db, 'colegios', COLEGIO_ID)).then((snap) => {
+    getDoc(doc(db, 'colegios', colegioId)).then((snap) => {
       if (snap.exists()) setConfig(snap.data() as ConfiguracionColegio);
     });
 
-    const unsubCursos = onSnapshot(collection(db, 'colegios', COLEGIO_ID, 'cursos'), (snap) => {
+    const unsubCursos = onSnapshot(collection(db, 'colegios', colegioId, 'cursos'), (snap) => {
       const lista = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Curso, 'id'>) }));
       setCursos(lista);
       if (lista.length > 0 && !entidadId) setEntidadId(lista[0].id || '');
     });
 
-    const unsubProf = onSnapshot(collection(db, 'colegios', COLEGIO_ID, 'profesores'), (snap) => {
+    const unsubProf = onSnapshot(collection(db, 'colegios', colegioId, 'profesores'), (snap) => {
       const lista = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Profesor, 'id'>) }));
       setProfesores(lista);
     });
 
     const unsubHorarios = onSnapshot(
-      collection(db, 'colegios', COLEGIO_ID, 'horarios'),
+      collection(db, 'colegios', colegioId, 'horarios'),
       (snap) => {
         const lista = snap.docs.map((d) => ({
           id: d.id,
@@ -59,7 +61,8 @@ export default function ReportesPage() {
       unsubProf();
       unsubHorarios();
     };
-  }, []);
+}, [colegioId]);
+
 
   const cambiarModo = (nuevoModo: 'curso' | 'profesor') => {
     setModoVista(nuevoModo);

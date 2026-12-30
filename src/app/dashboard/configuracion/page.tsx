@@ -6,8 +6,11 @@ import { db } from '@/lib/firebase';
 import { BloqueJornada, ConfiguracionColegio, TipoBloque } from '@/types/colegio';
 import { DIAS_SEMANA } from '@/types/profesor';
 import { Plus, Trash2, Save, Clock, Coffee, Utensils, BookOpen } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
-const COLEGIO_ID = 'colegio_demo';
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
+
 
 const BLOQUES_POR_DEFECTO: BloqueJornada[] = [
   { id: 'b1', numero: 1, etiqueta: 'Bloque 1', inicio: '08:00', fin: '08:45', tipo: 'clase' },
@@ -38,7 +41,7 @@ export default function ConfiguracionPage() {
 
   useEffect(() => {
     const cargar = async () => {
-      const snap = await getDoc(doc(db, 'colegios', COLEGIO_ID));
+      const snap = await getDoc(doc(db, 'colegios', colegioId));
       if (snap.exists()) {
         const data = snap.data() as ConfiguracionColegio;
         setNombre(data.nombre || 'Colegio Demo');
@@ -48,7 +51,8 @@ export default function ConfiguracionPage() {
       }
     };
     cargar();
-  }, []);
+}, [colegioId]);
+
 
   const toggleDia = (key: string) => {
     setDias((prev) => (prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key]));
@@ -98,7 +102,7 @@ export default function ConfiguracionPage() {
         diasFuncionamiento: dias,
         bloques,
       };
-      await setDoc(doc(db, 'colegios', COLEGIO_ID), payload, { merge: true });
+      await setDoc(doc(db, 'colegios', colegioId), payload, { merge: true });
       alert('Configuración del establecimiento guardada correctamente.');
     } catch (error) {
       console.error(error);

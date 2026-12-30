@@ -15,6 +15,7 @@ import {
   X,
   GraduationCap,
   LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 
 const MENU_ITEMS = [
@@ -54,6 +55,14 @@ const MENU_ITEMS = [
     icon: FileSpreadsheet,
     soloAdmin: false,
   },
+  {
+  name: 'Admin Colegios',
+  href: '/dashboard/admin-colegios',
+  icon: ShieldCheck,
+  soloAdmin: true,
+  soloSuperAdmin: true,
+},
+
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -74,9 +83,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (!user) return null;
 
   // Filtrar pestañas según el rol (admin ve todo; docente solo Resumen y Reportes)
-  const itemsVisibles = MENU_ITEMS.filter((item) =>
-    perfil?.rol === 'docente' ? !item.soloAdmin : true
-  );
+ const itemsVisibles = MENU_ITEMS.filter((item) => {
+  if (item.soloSuperAdmin && perfil?.rol !== 'superadmin') return false;
+  if (perfil?.rol === 'docente' && item.soloAdmin) return false;
+  return true;
+});
+
   return (
     <div className="flex min-h-screen bg-[#0B1120] text-slate-100">
       {/* Fondo oscuro al abrir menú en móvil */}

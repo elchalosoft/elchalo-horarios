@@ -16,9 +16,12 @@ import { Profesor, MatrizDisponibilidad, DIAS_SEMANA } from '@/types/profesor';
 import MatrizDisponibilidadComponent from '@/components/MatrizDisponibilidad';
 import { Plus, Pencil, Trash2, Save, X, UserCheck, Search } from 'lucide-react';
 import { TODAS_ASIGNATURAS_MINEDUC } from '@/lib/mallasMineduc';
+import { useAuth } from '@/context/AuthContext';
 
 
-const COLEGIO_ID = 'colegio_demo';
+const { perfil } = useAuth();
+const colegioId = perfil?.colegioId || 'colegio_demo';
+
 const BLOQUES_JORNADA: number[] = [ 1,2,3,4,5,6,7,8 ];
 
 
@@ -69,7 +72,7 @@ export default function ProfesoresPage() {
 
   useEffect(() => {
     const q = query(
-      collection(db, 'colegios', COLEGIO_ID, 'profesores'),
+      collection(db, 'colegios', colegioId, 'profesores'),
       orderBy('name', 'asc')
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -80,7 +83,8 @@ export default function ProfesoresPage() {
       setProfesores(lista);
     });
     return () => unsubscribe();
-  }, []);
+  }, [colegioId]);
+
 
   const handleContractChange = (horas: number) => {
     setContractHours(horas);
@@ -136,9 +140,9 @@ export default function ProfesoresPage() {
 
 
       if (editandoId) {
-        await updateDoc(doc(db, 'colegios', COLEGIO_ID, 'profesores', editandoId), payload);
+        await updateDoc(doc(db, 'colegios', colegioId, 'profesores', editandoId), payload);
       } else {
-        await addDoc(collection(db, 'colegios', COLEGIO_ID, 'profesores'), payload);
+        await addDoc(collection(db, 'colegios', colegioId, 'profesores'), payload);
       }
       setModalAbierto(false);
     } catch (error) {
@@ -151,7 +155,7 @@ export default function ProfesoresPage() {
 
   const eliminarProfesor = async (id: string) => {
     if (!confirm('¿Estás seguro de eliminar este docente del sistema?')) return;
-    await deleteDoc(doc(db, 'colegios', COLEGIO_ID, 'profesores', id));
+    await deleteDoc(doc(db, 'colegios', colegioId, 'profesores', id));
   };
 
   const profesoresFiltrados = profesores.filter(
