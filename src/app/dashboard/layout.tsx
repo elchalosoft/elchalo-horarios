@@ -4,6 +4,9 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+
 import {
   LayoutDashboard,
   Settings,
@@ -69,7 +72,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
   const { user, perfil, cargando, cerrarSesion } = useAuth();
-const router = useRouter();
+const [infoColegio, setInfoColegio] = useState<{ nombre: string; anio: number } | null>(null);
+
+useEffect(() => {
+  if (!perfil?.colegioId) return;
+
+  const unsub = onSnapshot(doc(db, 'colegios', perfil.colegioId), (snap) => {
+    if (snap.exists()) {
+      const data = snap.data();
+      setInfoColegio({
+        nombre: data.nombre || perfil.colegioId,
+        anio: data.academicYear || 2027,
+      });
+    } else {
+      setInfoColegio({
+        nombre: perfil.colegioId,
+        anio: 2027,
+      });
+    }
+  });
+
+  return () => unsub();
+}, [perfil?.colegioId]);
+
+  const router = useRouter();
 
 useEffect(() => {
   if (!cargando && !user) {
@@ -146,15 +172,18 @@ if (!user) return null;
           </button>
         </div>
 
-        {/* Establecimiento Activo */}
-        <div className="border-b border-[#1F2937] p-4">
-          <div className="rounded-lg border border-[#1F2937] bg-[#0B1120] px-3 py-2">
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">Establecimiento</p>
-            <p className="truncate text-xs font-semibold text-slate-200">
-              {perfil?.colegioId || 'colegio_demo'}
-            </p>
-          </div>
-        </div>
+     {/* Establecimiento Activo */}
+     <div className="border-b border-[#1F2937] p-4">
+       <div className="rounded-lg border border-[#1F2937] bg-[#0B1120] px-3 py-2">
+         <p className="text-[11px] uppercase tracking-wider text-slate-500">
+           Establecimiento • {infoColegio?.anio || 2027}
+         </p>
+         <p className="truncate text-xs font-semibold text-slate-200">
+           {infoColegio?.nombre || 'Cargando establecimiento...'}
+         </p>
+       </div>
+     </div>
+
 
         {/* Enlaces de Navegación Filtrados por Rol */}
         <nav className="flex-1 space-y-1 p-3">
