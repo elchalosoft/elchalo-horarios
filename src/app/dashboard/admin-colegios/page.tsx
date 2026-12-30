@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { initializeApp, getApps, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import { useAuth, PerfilUsuario, RolUsuario } from '@/context/AuthContext';
 import {
   Building2,
@@ -115,15 +115,10 @@ export default function AdminColegiosPage() {
     setCreandoUsuario(true);
     const appSecundariaNombre = `secundaria_${Date.now()}`;
     try {
-      const firebaseConfig = {
-        apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-        authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-        projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-      };
 
-      const appSecundaria =
-        getApps().find((a) => a.name === appSecundariaNombre) ||
-        initializeApp(firebaseConfig, appSecundariaNombre);
+const appSecundaria =
+  getApps().find((a) => a.name === appSecundariaNombre) ||
+  initializeApp(auth.app.options, appSecundariaNombre);
 
       const authSecundario = getAuth(appSecundaria);
       const credencial = await createUserWithEmailAndPassword(
