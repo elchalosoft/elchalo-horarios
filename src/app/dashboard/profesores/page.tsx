@@ -10,10 +10,16 @@ import {
   doc,
   query,
   orderBy,
-    writeBatch,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/context/AuthContext';
 import { Profesor, MatrizDisponibilidad, DIAS_SEMANA } from '@/types/profesor';
+import { TODAS_ASIGNATURAS_MINEDUC } from '@/lib/mallasMineduc';
+import {
+  descargarPlantillaExcelProfesores,
+  leerExcelProfesores,
+} from '@/lib/excelProfesores';
 import MatrizDisponibilidadComponent from '@/components/MatrizDisponibilidad';
 import {
   Plus,
@@ -26,22 +32,14 @@ import {
   FileSpreadsheet,
   Upload,
 } from 'lucide-react';
-import { TODAS_ASIGNATURAS_MINEDUC } from '@/lib/mallasMineduc';
-import { useAuth } from '@/context/AuthContext';
-import {
-  descargarPlantillaExcelProfesores,
-  leerExcelProfesores,
-} from '@/lib/excelProfesores';
 
-
-const BLOQUES_JORNADA: number[] = [ 1,2,3,4,5,6,7,8 ];
-
+const BLOQUES_JORNADA: number[] = [ 1, 2, 3, 4, 5, 6, 7, 8 ];
 
 const crearMatrizInicial = (): MatrizDisponibilidad => {
   const matriz: MatrizDisponibilidad = {};
   DIAS_SEMANA.forEach((d) => {
     matriz[d.key] = {};
-    BLOQUES_JORNADA.forEach((b) => {
+    BLOQUES_JORNADA.forEach((b: number) => {
       matriz[d.key][b] = 'available';
     });
   });
@@ -49,35 +47,22 @@ const crearMatrizInicial = (): MatrizDisponibilidad => {
 };
 
 export default function ProfesoresPage() {
+  const { perfil } = useAuth();
+  const colegioId = perfil?.colegioId || 'colegio_demo';
+
   const [profesores, setProfesores] = useState<Profesor[]>([]);
   const [busqueda, setBusqueda] = useState('');
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
-const { perfil } = useAuth();
-const colegioId = perfil?.colegioId || 'colegio_demo';
+  const [importandoExcel, setImportandoExcel] = useState(false);
 
+  // Estados del formulario
   const [rut, setRut] = useState('');
   const [name, setName] = useState('');
   const [specialties, setSpecialties] = useState<string[]>([]);
+  const [busquedaAsignatura, setBusquedaAsignatura] = useState('');
   const [otraAsignatura, setOtraAsignatura] = useState('');
-
-  const toggleAsignatura = (nombreAsig: string) => {
-    setSpecialties((prev) =>
-      prev.includes(nombreAsig)
-        ? prev.filter((item) => item !== nombreAsig)
-        : [...prev, nombreAsig]
-    );
-  };
-
-  const agregarOtraAsignatura = () => {
-    const limpia = otraAsignatura.trim();
-    if (!limpia) return;
-    if (!specialties.includes(limpia)) {
-      setSpecialties([...specialties, limpia]);
-    }
-    setOtraAsignatura('');
-  };
   const [contractHours, setContractHours] = useState(44);
   const [maxWeeklyTeachingHours, setMaxWeeklyTeachingHours] = useState(28);
   const [active, setActive] = useState(true);
@@ -99,11 +84,26 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     });
     return () => unsubscribe();
   }, [colegioId]);
-
-
   const handleContractChange = (horas: number) => {
     setContractHours(horas);
     setMaxWeeklyTeachingHours(Math.floor(horas * 0.65));
+  };
+
+  const toggleAsignatura = (nombreAsig: string) => {
+    setSpecialties((prev) =>
+      prev.includes(nombreAsig)
+        ? prev.filter((item) => item !== nombreAsig)
+        : [...prev, nombreAsig]
+    );
+  };
+
+  const agregarOtraAsignatura = () => {
+    const limpia = otraAsignatura.trim();
+    if (!limpia) return;
+    if (!specialties.includes(limpia)) {
+      setSpecialties([...specialties, limpia]);
+    }
+    setOtraAsignatura('');
   };
 
   const abrirNuevo = () => {
@@ -111,59 +111,42 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     setRut('');
     setName('');
     setSpecialties([]);
+    setBusquedaAsignatura('');
+    setOtraAsignatura('');
     setContractHours(44);
     setMaxWeeklyTeachingHours(28);
     setActive(true);
+    setEsPIE(false);
     setObservaciones('');
     setAvailability(crearMatrizInicial());
     setModalAbierto(true);
-    setEsPIE(false);
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-purple-300">
-  <input
-    type="checkbox"
-    checked={esPIE}
-    onChange={(e) => setEsPIE(e.target.checked)}
-    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-500"
-  />
-  Educadora Diferencial / Equipo PIE (Codocencia)
-</label>
-
   };
 
   const abrirEditar = (prof: Profesor) => {
     setEditandoId(prof.id || null);
     setRut(prof.rut || '');
     setName(prof.name);
-    setSpecialties(prof.specialties || [])
+    setSpecialties(prof.specialties || []);
+    setBusquedaAsignatura('');
+    setOtraAsignatura('');
     setContractHours(prof.contractHours);
     setMaxWeeklyTeachingHours(prof.maxWeeklyTeachingHours);
     setActive(prof.active);
+    setEsPIE(Boolean(prof.esPIE));
     setObservaciones(prof.observaciones || '');
     setAvailability(prof.availability || crearMatrizInicial());
     setModalAbierto(true);
-    setEsPIE(Boolean(prof.esPIE));
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-purple-300">
-  <input
-    type="checkbox"
-    checked={esPIE}
-    onChange={(e) => setEsPIE(e.target.checked)}
-    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-500"
-  />
-  Educadora Diferencial / Equipo PIE (Codocencia)
-</label>
-
   };
 
   const guardarProfesor = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (specialties.length === 0) {
+      alert('Selecciona al menos una asignatura que imparte el docente.');
+      return;
+    }
+
     setGuardando(true);
     try {
-            if (specialties.length === 0) {
-        alert('Selecciona al menos una asignatura que imparte el docente.');
-        setGuardando(false);
-        return;
-      }
-
       const payload: Omit<Profesor, 'id'> = {
         rut: rut.trim(),
         name: name.trim(),
@@ -175,16 +158,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
         availability,
         observaciones: observaciones.trim(),
       };
-
-<label className="flex cursor-pointer items-center gap-2 text-sm text-purple-300">
-  <input
-    type="checkbox"
-    checked={esPIE}
-    onChange={(e) => setEsPIE(e.target.checked)}
-    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-500"
-  />
-  Educadora Diferencial / Equipo PIE (Codocencia)
-</label>
 
       if (editandoId) {
         await updateDoc(doc(db, 'colegios', colegioId, 'profesores', editandoId), payload);
@@ -204,7 +177,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
     if (!confirm('¿Estás seguro de eliminar este docente del sistema?')) return;
     await deleteDoc(doc(db, 'colegios', colegioId, 'profesores', id));
   };
-  const [importandoExcel, setImportandoExcel] = useState(false);
 
   const handleSubirExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
@@ -231,7 +203,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
       alert('Ocurrió un error al leer el archivo Excel. Verifica el formato.');
     } finally {
       setImportandoExcel(false);
-      e.target.value = ''; // Limpia el input para permitir volver a subir
+      e.target.value = '';
     }
   };
 
@@ -241,6 +213,14 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
       p.specialties.some((s) => s.toLowerCase().includes(busqueda.toLowerCase()))
   );
 
+  const asignaturasFiltradasCatalogo = TODAS_ASIGNATURAS_MINEDUC.filter((asig) => {
+    const limpiar = (txt: string) =>
+      txt
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    return limpiar(asig).includes(limpiar(busquedaAsignatura));
+  });
   return (
     <div className="min-h-screen bg-[#0B1120] p-6 text-slate-100">
       <div className="mx-auto max-w-6xl">
@@ -255,7 +235,8 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
               Administra cargas horarias, especialidades y bloques de disponibilidad semanal.
             </p>
           </div>
-                    <div className="flex flex-wrap items-center gap-2.5">
+
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={descargarPlantillaExcelProfesores}
@@ -278,6 +259,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
             </label>
 
             <button
+              type="button"
               onClick={abrirNuevo}
               className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-600"
             >
@@ -285,7 +267,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
               Nuevo Profesor
             </button>
           </div>
-
         </div>
 
         {/* Buscador */}
@@ -359,6 +340,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <button
+                        type="button"
                         onClick={() => abrirEditar(prof)}
                         className="mr-2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
                         title="Editar"
@@ -366,6 +348,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => prof.id && eliminarProfesor(prof.id)}
                         className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400"
                         title="Eliminar"
@@ -378,7 +361,8 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 {profesoresFiltrados.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-slate-500">
-                      No se encontraron docentes. Haz clic en &quot;Nuevo Profesor&quot; para registrar el primero.
+                      No se encontraron docentes. Haz clic en &quot;Nuevo Profesor&quot; o importa
+                      un archivo Excel.
                     </td>
                   </tr>
                 )}
@@ -389,8 +373,8 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
       </div>
       {/* Modal de Creación / Edición */}
       {modalAbierto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#1F2937] bg-[#0B1120] p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#1F2937] bg-[#0B1120] p-6 shadow-2xl">
             <div className="mb-5 flex items-center justify-between border-b border-[#1F2937] pb-4">
               <h2 className="text-lg font-bold text-white">
                 {editandoId ? 'Editar Ficha Docente' : 'Registrar Nuevo Docente'}
@@ -431,7 +415,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 </div>
               </div>
 
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-400">
                     Horas Contrato Semanal
@@ -460,13 +444,12 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                 </div>
               </div>
 
-                            {/* Selector de Especialidades Oficiales */}
+              {/* Selector de Especialidades Oficiales con Autocompletado */}
               <div>
                 <label className="mb-2 block text-xs font-medium text-slate-400">
-                  Asignaturas asignadas a este docente (haz clic en × para quitar) *
+                  Asignaturas asignadas a este docente (escribe para buscar o haz clic en × para quitar) *
                 </label>
 
-                {/* Etiquetas actuales del docente (incluye las importadas por Excel) */}
                 <div className="mb-3 flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/5 p-2.5">
                   {specialties.length > 0 ? (
                     specialties.map((asig) => {
@@ -479,11 +462,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                               ? 'border-blue-500/50 bg-blue-500/20 text-blue-200'
                               : 'border-amber-500/50 bg-amber-500/15 text-amber-300'
                           }`}
-                          title={
-                            esOficial
-                              ? 'Asignatura oficial de malla'
-                              : 'No coincide con malla MINEDUC (puedes quitarla)'
-                          }
                         >
                           <span>{asig}</span>
                           <button
@@ -499,38 +477,75 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                     })
                   ) : (
                     <span className="text-xs text-slate-500">
-                      Ninguna asignatura seleccionada. Elige del catálogo de abajo.
+                      Ninguna asignatura seleccionada aún.
                     </span>
                   )}
                 </div>
-
-                {/* Catálogo para agregar nuevas asignaturas */}
-                <div className="max-h-44 overflow-y-auto rounded-xl border border-[#1F2937] bg-[#111827] p-3">
-                  <p className="mb-2 text-[11px] font-medium text-slate-400">
-                    Catálogo Mallas MINEDUC / Colegio (clic para agregar o quitar):
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TODAS_ASIGNATURAS_MINEDUC.map((asig) => {
-                      const seleccionada = specialties.includes(asig);
-                      return (
-                        <button
-                          key={asig}
-                          type="button"
-                          onClick={() => toggleAsignatura(asig)}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                            seleccionada
-                              ? 'border-blue-500 bg-blue-500/20 text-blue-300'
-                              : 'border-[#1F2937] bg-[#0B1120] text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                          }`}
-                        >
-                          {seleccionada ? '✓ ' : '+ '}
-                          {asig}
-                        </button>
-                      );
-                    })}
+                <div className="rounded-xl border border-[#1F2937] bg-[#111827] p-3">
+                  <div className="relative mb-2.5">
+                    <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={busquedaAsignatura}
+                      onChange={(e) => setBusquedaAsignatura(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (busquedaAsignatura.trim() && asignaturasFiltradasCatalogo.length > 0) {
+                            const primera = asignaturasFiltradasCatalogo[0];
+                            if (!specialties.includes(primera)) {
+                              toggleAsignatura(primera);
+                            }
+                            setBusquedaAsignatura('');
+                          }
+                        }
+                      }}
+                      placeholder="Escribe para filtrar (ej. Lenguaje, Acuicultura, Párvulos, PIE)..."
+                      className="w-full rounded-lg border border-[#1F2937] bg-[#0B1120] py-1.5 pl-8 pr-8 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                    />
+                    {busquedaAsignatura && (
+                      <button
+                        type="button"
+                        onClick={() => setBusquedaAsignatura('')}
+                        className="absolute right-2.5 top-2 text-slate-400 hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
 
-                  {/* Opción para añadir taller o asignatura personalizada */}
+                  <div className="max-h-36 overflow-y-auto">
+                    <div className="flex flex-wrap gap-1.5">
+                      {asignaturasFiltradasCatalogo.map((asig) => {
+                        const seleccionada = specialties.includes(asig);
+                        return (
+                          <button
+                            key={asig}
+                            type="button"
+                            onClick={() => {
+                              toggleAsignatura(asig);
+                              setBusquedaAsignatura('');
+                            }}
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                              seleccionada
+                                ? 'border-blue-500 bg-blue-500/20 text-blue-300'
+                                : 'border-[#1F2937] bg-[#0B1120] text-slate-300 hover:border-blue-500/50 hover:text-white'
+                            }`}
+                          >
+                            {seleccionada ? '✓ ' : '+ '}
+                            {asig}
+                          </button>
+                        );
+                      })}
+
+                      {asignaturasFiltradasCatalogo.length === 0 && (
+                        <p className="py-2 text-xs text-slate-500">
+                          No hay coincidencias oficiales para &quot;{busquedaAsignatura}&quot;.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="mt-3 flex gap-2 border-t border-[#1F2937] pt-3">
                     <input
                       type="text"
@@ -542,7 +557,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                           agregarOtraAsignatura();
                         }
                       }}
-                      placeholder="¿Otro taller? Escríbelo y presiona Agregar..."
+                      placeholder="¿Taller propio del colegio? Escríbelo y presiona Agregar..."
                       className="flex-1 rounded-lg border border-[#1F2937] bg-[#0B1120] px-2.5 py-1 text-xs text-white focus:border-blue-500 focus:outline-none"
                     />
                     <button
@@ -555,7 +570,6 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                   </div>
                 </div>
               </div>
-
 
               {/* Matriz de Disponibilidad */}
               <div>
@@ -581,7 +595,7 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                     className="w-full rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
                   />
                 </div>
-                                <div className="flex flex-col justify-end gap-2 pb-1">
+                <div className="flex flex-col justify-end gap-2 pb-1">
                   <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
                     <input
                       type="checkbox"
@@ -599,24 +613,23 @@ const colegioId = perfil?.colegioId || 'colegio_demo';
                       onChange={(e) => setEsPIE(e.target.checked)}
                       className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-purple-600"
                     />
-                    Educadora Diferencial / Equipo PIE
+                    Educadora PIE / Técnico Párvulos
                   </label>
                 </div>
-
               </div>
 
               <div className="flex justify-end gap-3 border-t border-[#1F2937] pt-4">
                 <button
                   type="button"
                   onClick={() => setModalAbierto(false)}
-                  className="rounded-lg border border-[#1F2937] px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800"
+                  className="rounded-lg border border-[#1F2937] px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-5 py-2 text-sm font-semibold text-white transition hover:bg-blue-600 disabled:opacity-50"
+                  className="flex items-center gap-2 rounded-lg bg-[#3B82F6] px-5 py-2 text-sm font-semibold text-white hover:bg-blue-600 disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" />
                   {guardando ? 'Guardando...' : 'Guardar Ficha'}
